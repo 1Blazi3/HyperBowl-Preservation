@@ -2,6 +2,66 @@
 
 Start with **Build.cmd** or run `py builder_gui.py` for the graphical builder. Build into a new folder so the game, settings DLL, configuration and banner mesh stay together.
 
+## Fixes and enhancements
+
+Every build applies graphics fixes followed by widescreen enhancements. See the [graphics patch guide](Patches/README.md) for default values, adjustment options and the order to undo patches safely.
+
+### Fixes
+
+| Lane | What changes |
+| --- | --- |
+| San Francisco | Splits the bridge into three meshes so each fits within the Plus renderer's vertex limit. |
+| San Francisco | Keeps both sky ship formations moving past the bridge so they no longer stop and appear as black dots. |
+| San Francisco | Adds fill lighting to the trucks that appeared too dark on the bridge. |
+| Tokyo | Corrects a single frame where the lead train carriage faces backwards on the bridge. |
+| High Seas | Moves the island on the right closer to the ship to prevent clipping with the clouds. |
+
+### Widescreen enhancements
+
+| Area | What changes |
+| --- | --- |
+| San Francisco | Makes the background around the arrows on both gutter signs transparent. |
+| San Francisco | Extends both ends of the bridge and the traffic routes that cross it. |
+| San Francisco | Widens and raises the sky backdrop. |
+| Tokyo | Extends the sky, haze, water, waterfront lights and skyline. |
+| Tokyo | Doubles the length of 34 traffic routes and adds 68 animations to maintain traffic density. |
+| Pins of Rome | Expands the sky and cloud coverage. |
+| Classic | Extends the rear brick walls and roof trim. |
+| Screen transitions | Triples the reach of the aperture blades and adjusts their texture coordinates to prevent flickering on the extended sections. |
+
+### General graphics settings and fixes
+
+Open **Display Settings** from the pause menu. The widescreen patches target displays up to 32:9. Several patches let you extend the scenery further using the options in the [graphics patch guide](Patches/README.md).
+
+| Setting | Options |
+| --- | --- |
+| Aspect ratio and resolution | Starts at the native resolution. Choose from preset resolutions and compatible modes detected on connected displays. |
+| Window mode | Switch between windowed and fullscreen in the menu or with **Alt+Enter**. Choose which monitor to use for fullscreen and restart the game to switch monitors. |
+| Layout | **Full play area** removes the borders by default. Choose **Original frame** at 4:3 or **Fitted borders** on wider displays. |
+| HUD width | The HUD follows the edges of the play area as the resolution changes. Choose **16:9 max** under **Graphics options** to bring it closer to the centre on ultrawide displays. |
+| Graphics quality | Under **Graphics options**, select up to 8x anti-aliasing and 16x anisotropic filtering. |
+
+Other display fixes include the following.
+
+- **Loading screen** preserves the artwork's proportions and keeps the lane preview aligned with its cutout.
+- **Player banner** hides the unused portrait, finishes the exposed left end of the banner and adjusts the name position when the HUD moves inwards.
+- **Fitted borders** cover a thin gap along the top of the 3D view without stretching the side panels.
+- **Window focus** releases the mouse when you minimise the game or switch to another application, then restores fullscreen when you return.
+- **Title screen** restores the transition sound when you click to start and keeps the opening animation when returning from demo playback.
+
+### Transparent texture edges
+
+Some transparent textures showed a dark line where the opposite edge wrapped into view. The game now clamps only the affected direction on each of these textures.
+
+| Lane | Texture | Clamped edges |
+| --- | --- | --- |
+| San Francisco | Lamp post (street light) | Left and right |
+| Pins of Rome | Central Roman statue | Top and bottom |
+| Pins of Rome | Fire animation (all six frames) | Top and bottom |
+| High Seas | Lighthouse | Top and bottom |
+
+The **HyperBowl title logo** had a similar seam. The builder makes the leftmost and rightmost pixel columns transparent at six texture sizes, from 256 x 256 down to 8 x 8. This fixes the logo without changing how the game wraps it.
+
 ## Graphical builder
 
 Use **File** for a ZIP, ISO or the Arcade download installer. Use **Folder / disc** for an installed game, a mounted image or the root of an optical drive. With one drive, insert Plus first and select the same drive root in both fields. Wait for the prompt before switching to Arcade. The builder checks the required game files on discs. ISO files selected directly also need to match a tested ISO checksum.
