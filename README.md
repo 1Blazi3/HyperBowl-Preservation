@@ -4,6 +4,8 @@ Start with **Build.cmd** or run `py builder_gui.py` for the graphical builder. B
 
 ## Fixes and enhancements
 
+TLDR: Imports all lanes from the Arcade Edition into the Plus Edition, retaining the interactive lane selection screen. Various fixes & enhancements are applied to fix original bugs & to make the game work/look better on modern displays.
+
 Every build applies graphics fixes followed by widescreen enhancements. See the [graphics patch guide](Patches/README.md) for default values, adjustment options and the order to undo patches safely.
 
 ### Fixes
