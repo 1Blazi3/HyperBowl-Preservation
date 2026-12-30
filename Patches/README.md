@@ -1,0 +1,54 @@
+# Graphics patches
+
+The builder runs all five fixes, then all eight enhancements, in the order below. Close the game before changing a patch. Run scripts from the extracted tools folder against the built game's Data directory. Append `original` to undo a patch or omit it to apply the default.
+
+## Fixes
+
+| Script | Default |
+| --- | --- |
+| patch_sf_bridge_mesh.py | Split the bridge into three meshes (fixes vertex bug introduced on transfer due to plus edition having a lower maximum transformed vertices per mesh. 1,575 compared to 1,824 ) |
+| patch_sf_sky_ship_paths.py | Extend both sky ship formations |
+| patch_sf_truck_lighting.py | 0.15 fill | Fixes the lighting on the trucks on the bridge (bug introduced on transfer) |
+| patch_tokyo_train.py | Correct train rotation frame |
+| patch_high_seas_island.py | 80% distance |
+
+## Widescreen Enhancements
+
+| Script | Default |
+| --- | --- |
+| patch_sf_gutter_signs.py | Correct gutter sign edges |
+| patch_sf_bridge.py | Extend the bridge and its traffic |
+| patch_sf_sky.py | 5.5× width, 3× height |
+| patch_tokyo_sky.py | 3.2× sky, 1.5× water, automatic strip, skyline offsets 175 and 195 |
+| patch_tokyo_traffic.py | 2× traffic, 68 additional animations |
+| patch_rome_sky.py | 3× width, 2.5× disc, 1.5× height and cloud coverage |
+| patch_classic_walls.py | 2.25× reach |
+| patch_ScreenTransition.py | 3× reach |
+
+To undo all changes, run the enhancements in reverse order followed by the fixes in reverse order. The Tokyo traffic script manages the extra animation files when switching between original, 2 and 3.
+
+## San Francisco
+
+The widescreen bridge extension requires the three-piece bridge. To return to the single mesh, undo the extension first. Keep bridge_layout.zlib beside the mesh script. The mesh script checks the bridge before writing and refuses a restore while the extension is active.
+
+```powershell
+py "Patches\Widescreen Enhancements\patch_sf_bridge.py" "C:\Games\HyperBowl\Data" original
+py "Patches\Fixes\patch_sf_bridge_mesh.py" "C:\Games\HyperBowl\Data" original
+```
+
+To reapply, run the mesh fix first. Stop if it reports an error.
+
+```powershell
+py "Patches\Fixes\patch_sf_bridge_mesh.py" "C:\Games\HyperBowl\Data"
+py "Patches\Widescreen Enhancements\patch_sf_bridge.py" "C:\Games\HyperBowl\Data"
+```
+
+More details regarding the SF Bridge Mesh issue:
+The relevant initialization routines are:
+
+| Plus | Arcade | Buffer |
+| `0x4467B0` | `0x447DB0` | Transformed coordinates |
+| `0x4467D0` | `0x447DE0` | Projected coordinates |
+| `0x4467F0` | `0x447E10` | Rendering workspace |
+
+The unsplit bridge exceeds the allocated coordinate buffers by 249 vertices. To fix without splitting the bridge mesh we'd need to increase the renderer capacity to match Arcade. A more fundamental engine improvement, but it requires relocating the buffers and updating their references throughout the executable. Simply changing the allocation counts would overwrite adjacent data.
