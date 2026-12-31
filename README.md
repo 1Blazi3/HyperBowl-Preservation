@@ -31,6 +31,8 @@ Every build applies graphics fixes followed by widescreen enhancements. See the 
 | Pins of Rome | Expands the sky and cloud coverage. |
 | Classic | Extends the rear brick walls and roof trim. |
 | Screen transitions | Triples the reach of the aperture blades and adjusts their texture coordinates to prevent flickering on the extended sections. |
+| Text animations | Extends vertical travel so BOWL, STRIKE and SPARE move fully off screen. |
+| Trophy backdrop | Enlarges the disc behind the trophy to 1.5 times its original radius. |
 
 ### General graphics settings and fixes
 

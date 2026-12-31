@@ -1,6 +1,6 @@
 # Graphics patches
 
-The builder runs all five fixes, then all nine enhancements, in the order below. Close the game before changing a patch. Run scripts from the extracted tools folder against the built game's Data directory. Append `original` to undo a patch or omit it to apply the default.
+The builder runs all five fixes, then all eleven enhancements, in the order below. Close the game before changing a patch. Run scripts from the extracted tools folder against the built game's Data directory. Append `original` to undo a patch or omit it to apply the default.
 
 ## Fixes
 
@@ -25,6 +25,8 @@ The builder runs all five fixes, then all nine enhancements, in the order below.
 | patch_rome_sky.py | 3× width, 2.5× disc, 1.5× height and cloud coverage |
 | patch_classic_walls.py | 2.25× reach |
 | patch_ScreenTransition.py | 3× reach |
+| patch_text_animations.py | Extend vertical travel for BOWL, STRIKE and SPARE on all layouts |
+| patch_trophy_disc.py | 1.5x backdrop radius |
 
 To undo all changes, run the enhancements in reverse order followed by the fixes in reverse order. The Tokyo traffic script manages the extra animation files when switching between original, 2 and 3.
 

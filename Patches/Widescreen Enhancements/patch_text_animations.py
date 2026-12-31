@@ -4,7 +4,7 @@ r"""Extend the off-screen travel of BOWL, STRIKE and SPARE once for all layouts.
 
 Only vertical translations change. No display configuration is required.
 """
-import sys, struct, pathlib, base64, zlib, hashlib, tempfile
+import re, sys, struct, pathlib, base64, zlib, hashlib, tempfile
 
 if len(sys.argv) not in (2, 3):
     sys.exit(__doc__)
@@ -13,7 +13,7 @@ mode = sys.argv[2].lower() if len(sys.argv) == 3 else "apply"
 if mode not in ("apply", "auto", "tall", "original"):
     sys.exit(__doc__)
 
-# Each letter has its own track of 52-byte keys at a known place in common.dat.
+# Each letter has its own track of 52-byte keys following its mesh.
 # Only heights (bytes 40 to 43 of a key) end up changed. The digests confirm the
 # tracks are where expected, and the embedded data is enough to restore them.
 
@@ -59,7 +59,6 @@ BOWL_ORIGINAL = zlib.decompress(base64.b85decode(
     r'jan=WQGD;080~#kd|#T(jB6RB+}F4FFc;bt|6`;0UG*BaqeW>HuPrx<Yuc+aduA<q;mqO1Gv4mGJU32vjw#JzF&8(*'
     r'b;KwvR`Gpl@_q26$4WC)-MsLOA|Ejdva%}krqxL4GZQLaBe&)0Ym3o7RK@qD$&A??8|e%E^QY(6GIKP|6`R$c&BSJq'
     r'jt@2m)3{mj+56a}q<Q{@>rBT+L&yCuw88WK`43@0kEj'))
-BOWL_TRACKS = (0x37eaa20, 0x37f1842, 0x37f781f, 0x37fbfb6)
 
 # STRIKE (6 letters) and SPARE (5 letters), 90 keys each. Heights are embedded.
 WORD_DIGEST = "3d1d0e9dc584c11388b6be894743653c578cb8e8fc86365ec48eef22b13fe1b5"
@@ -81,9 +80,54 @@ WORD_ORIGINAL = zlib.decompress(base64.b85decode(
     r'-CNL0hYb6J){H(wWm#qPmj6cDbuNa!sFP5WYn|nLvD#vuwBJ17{C4(O_(4|KK7k#!dzjkZ`u#g?x)@SheIa0v09t?W'
     r'2EB(T%!_b?^*5Yheug7#bm}21KDQB@!Af?!HxTFTCc?{ikj!X33Hv&n90+qDN3n=2@D_0C`%6@@#f5x$!%?2Cn9ncw'
     r'$Ti#B|C#>BZjEZz61H&Makl7sCmR_i=A!z>aI>4DxP+Yxxyr*?T-8nkSG9cKfBFY~h<|P'))
-WORD_TRACKS = (0x3899527, 0x389fdf8, 0x38a3252, 0x38a8970, 0x38ad58a, 0x38b42c1, 0x38bc2c3, 0x38c302f, 0x38c7ffe, 0x38ceab5, 0x38d40a3)
 
 d = bytearray(f.read_bytes())
+
+# Mesh number, vertex count and byte distance from mesh header to first key.
+# These distances are local to each letter, independent of the archive layout.
+BOWL_LETTERS = (
+    (354, 224, 22816),
+    (356, 216, 21864),
+    (358, 180, 18211),
+    (360, 118, 11997),
+)
+WORD_LETTERS = (
+    (1078, 124, 14105),
+    (1080, 200, 22062),
+    (1082, 76, 8631),
+    (1084, 156, 17531),
+    (1086, 128, 14711),
+    (1088, 212, 23188),
+    (1097, 216, 22928),
+    (1099, 216, 23241),
+    (1101, 140, 15660),
+    (1103, 212, 22548),
+    (1105, 152, 17227),
+)
+
+locations = {}
+for match in re.finditer(rb"polyhedron-([0-9]{3,4})\x00", d):
+    if match.start() >= 4 and struct.unpack_from("<I", d, match.start()-4)[0] == len(match[0])-1:
+        locations.setdefault(int(match[1]), []).append(match.end())
+
+def locate(letters, keys):
+    meshes, tracks = [], []
+    for number, vertices, distance in letters:
+        hits = locations.get(number, [])
+        if len(hits) != 1:
+            sys.exit(f"Expected one polyhedron-{number}. Nothing changed.")
+        mesh = hits[0]
+        track = mesh + distance
+        if (track + 52*keys > len(d)
+                or struct.unpack_from("<I", d, mesh)[0] != vertices
+                or struct.unpack_from("<I", d, track-4)[0] != keys):
+            sys.exit(f"Invalid letter record {number}. Nothing changed.")
+        meshes.append(mesh)
+        tracks.append(track)
+    return meshes, tracks
+
+BOWL_MESHES, BOWL_TRACKS = locate(BOWL_LETTERS, 120)
+WORD_MESHES, WORD_TRACKS = locate(WORD_LETTERS, 90)
 
 def check(tracks, count, digest, label):
     keys = b"".join(d[o + 52 * i:o + 52 * i + 40] + d[o + 52 * i + 44:o + 52 * i + 52]
@@ -101,9 +145,6 @@ check(WORD_TRACKS, 90, WORD_DIGEST, "STRIKE/SPARE")
 # The first 35 keys have no rotation. Test the nearest edge of each
 # letter against the 70 degree vertical field, including mesh depth.
 # At exit use the full XY radius to cover every angle of the spinning text.
-BOWL_MESHES = (0x37e5100, 0x37ec2da, 0x37f30fc, 0x37f90d9)
-WORD_MESHES = (0x3895e0e, 0x389a7ca, 0x38a109b, 0x38a44f5, 0x38a9c13,
-               0x38ae82d, 0x38b6933, 0x38bd566, 0x38c42d2, 0x38c92a1, 0x38cfd58)
 
 def adjust(track, mesh, y, bowl):
     if mode == "original":

@@ -30,6 +30,7 @@ ENHANCEMENTS = (
     'patch_tokyo_sky.py', 'patch_tokyo_crossroads.py', 'patch_tokyo_traffic.py',
     'patch_rome_sky.py',
     'patch_classic_walls.py', 'patch_ScreenTransition.py',
+    'patch_text_animations.py', 'patch_trophy_disc.py',
 )
 PATCHES = ([Path('Fixes')/name for name in FIXES] +
            [Path('Widescreen Enhancements')/name for name in ENHANCEMENTS])
@@ -96,7 +97,6 @@ def build(plus, arcade, wrapper, output, swap=None):
         data.mkdir(parents=True)
         print('Preparing game files and display settings', flush=True)
         exe = patch_image(plus, record, len(record['stages']))
-        (game/'Hyperbowl.exe').write_bytes(exe)
         for name, kind, rel, expected in record['files']:
             if name != Path(name).name:
                 raise ValueError(f'Invalid output name {name}')
@@ -125,6 +125,10 @@ def build(plus, arcade, wrapper, output, swap=None):
             finally:
                 sys.argv = previous
         check_inventory(data,record)
+        # The aperture and trophy meshes grow common.dat after the initial check.
+        image = bytearray(exe)
+        struct.pack_into('<I', image, 0x14af9, (data/'common.dat').stat().st_size)
+        (game/'Hyperbowl.exe').write_bytes(image)
         game.rename(output)
     print(f'Build complete. Run {output/"Hyperbowl.exe"}')
 

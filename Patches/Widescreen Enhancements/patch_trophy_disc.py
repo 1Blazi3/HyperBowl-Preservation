@@ -3,8 +3,7 @@ r"""Widen the backdrop behind the trophy for very wide screens. Edits your own c
   py patch_trophy_disc.py "C:\path\to\Data" 2          (choose 1 to 3)
   py patch_trophy_disc.py "C:\path\to\Data" original   (restore)
 The two original surfaces are preserved. A new ring continues the slope,
-angular pattern and radial texture density. This increases the file size.
-Apply after other fixed-offset patches. Restore before using older disc tools."""
+angular pattern and radial texture density. This increases the file size."""
 import sys, struct, pathlib, base64, zlib, hashlib, math, tempfile
 
 if len(sys.argv) not in (2, 3):
@@ -20,14 +19,14 @@ if not math.isfinite(k) or not 1 <= k <= 3:
 
 from struct import pack, unpack_from
 
-# Original rim data also allows migration from the previous in-place patch.
+# Object ID, mesh number, bounds offset, rim UV indices, digest and original rim data.
 MESHES = (
-    (0x454e032, 21832, (99, 100, 101, 102, 103, 104, 107, 108, 110, 112, 114, 116, 118, 120, 122, 124, 126, 127, 128, 129),
+    (1091, 1239, 21832, (99, 100, 101, 102, 103, 104, 107, 108, 110, 112, 114, 116, 118, 120, 122, 124, 126, 127, 128, 129),
      "583612d30b5e195f8f3b8b3226a8b67d0a3fd8bbba35b7ecf87f1126ed67796b",
       r'c-rf9wK>edV6ek6O5N$sD}%#4CmWnV>=H|X!&5jvf!Up|dk(qtC_97LYmPD<^31e!wga-~A7yd^v8{pZCf7YqzCb'
       r'k=Kz4zpfHO$11;k8eA)uKSU~_Dofp%HI#5qqk90IY+f$Ez$KY`g3f#$gIC?5u~cLB}!%CtNTGJg`#ULPPEWN$UlJ'
       r'sv<cAot_}-8l=W7v_EypqU^x1B1f>YGR<<4}<J?ic&uW@(0M@AbVWyIyeIWQ-^Gp'),
-    (0x455386a, 53706, (99, 100, 101, 102, 103, 104, 107, 108, 110, 112, 114, 116, 118, 120, 122, 124, 126, 127, 128, 129),
+    (1094, 1243, 53706, (99, 100, 101, 102, 103, 104, 107, 108, 110, 112, 114, 116, 118, 120, 122, 124, 126, 127, 128, 129),
      "97b7ecdfdad0c08e269d4671fe7f70e7a5cfe0d33f9a98d9a959fa5f9f4790e4",
       r'c-rf9wK>edV6ek6O5N$sD}%#4CmWnV>=H|X!&5jvf!Up|dk(qtC_97LYmPD<^31e!wga-~A7yd^v8{pZCf7YqzCb'
       r'k=Kz4zpfHO$11;k8eA)uKSU~_Dofp%HI#5qqk90IY+f$Ez$KY`g3f#$gIC?5u~cLB}!%CtNTGJg`#ULPPEWN$UlJ'
@@ -110,14 +109,18 @@ def extend(base, scale):
     return result
 
 data = bytearray(f.read_bytes())
-shift = 0
-for offset, length, indices, digest, encoded in MESHES:
-    pos = offset + shift
+# Match the object as well as its name because another model also uses
+# polyhedron-1243. Locate each layer in the current file after any resize.
+for object_id, number, length, indices, digest, encoded in MESHES:
+    name = f"polyhedron-{number}".encode()
+    tag = pack("<3I", object_id, 2, len(name)) + name + b"\0"
+    at = data.find(tag)
+    require(at >= 0 and data.find(tag, at + 1) < 0)
+    pos = at + len(tag)
     require(len(data) >= pos + length + 28)
     raw, size = original(data, pos, length, indices, digest, encoded)
     replacement = extend(raw, k)
     data[pos:pos+size] = replacement
-    shift += len(replacement) - len(raw)
 
 with tempfile.NamedTemporaryFile(dir=f.parent, delete=False) as tmp:
     tmp.write(data)

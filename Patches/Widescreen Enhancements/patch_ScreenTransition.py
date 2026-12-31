@@ -1,24 +1,39 @@
-r"""Extend the aperture screen transition outwards for wide screens. Edits your own common.dat.
-  py patch_ScreenTransition.py "C:\path\to\Data"        (blades reach 3x as far)
-  py patch_ScreenTransition.py "C:\path\to\Data" 3 1.35    (reach and extra opening travel)
-  py patch_ScreenTransition.py "C:\path\to\Data" original  (restore original aperture)
-Safe to run again. Original aperture values are embedded; no backup is required."""
-import sys, struct, hashlib, pathlib, cmath, itertools, math
-f = pathlib.Path(sys.argv[1]) / "common.dat"
-size = sys.argv[2] if len(sys.argv) > 2 else "3"
-k = 1.0 if size.lower() == "original" else float(size)
+r"""Extend the screen transition while protecting the bordered portrait view.
+  py patch_ScreenTransition_portrait.py "C:\path\to\Data"             (3x reach, 1 extra travel)
+  py patch_ScreenTransition_portrait.py "C:\path\to\Data" 3 0.6      (3x reach, 0.6 extra travel)
+  py patch_ScreenTransition_portrait.py "C:\path\to\Data" 3 0        (3x reach, stock motion)
+  py patch_ScreenTransition_portrait.py "C:\path\to\Data" original   (restore geometry and motion)
+
+Travel is added to the original pivot radius. A value of 1 doubles the
+final radius. A reach of 1 by itself restores the original transition.
+"""
+import argparse, sys, struct, hashlib, pathlib, math, tempfile
+from struct import pack, unpack_from, iter_unpack
+
+parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+parser.add_argument("data", type=pathlib.Path, help="Game Data directory")
+parser.add_argument("reach", nargs="?", default="3", help="Blade reach of at least 1, or original")
+parser.add_argument("travel", nargs="?", type=float, help="Extra opening travel of 0 or more (default 1)")
+args = parser.parse_args()
+f = args.data / "common.dat"
+try:
+    k = 1.0 if args.reach.lower() == "original" else float(args.reach)
+except ValueError:
+    parser.error("Use a reach of at least 1, or original.")
 if not math.isfinite(k) or k < 1:
-    sys.exit("Size must be at least 1.")
+    parser.error("Reach must be finite and at least 1.")
+travel = args.travel
+if k == 1 and travel is not None:
+    parser.error("Reach 1 restores the transition. Use 3 1 for 3x reach and 1 extra travel.")
+if travel is None:
+    travel = 0.0 if k == 1 else 1.0
+if not math.isfinite(travel) or travel < 0:
+    parser.error("Travel must be finite and non-negative.")
 d = bytearray(f.read_bytes())
 start = d.find(struct.pack("<I", 13) + b"wipe_eye_v1v1\0")
 if start < 0:
     sys.exit("Transition model not found. Nothing changed.")
 NAMES = ["polyhedron-%d" % n for n in (10, 32, 48, 66, 82, 98, 114, 130)]  # the eight blades
-OFF = (0.0029, 0.0771)  # centre of the aperture, seen from the first blade, is -OFF
-# outer corners of the first blade, at their original positions
-ORIGINAL = {7: (0.0, 0.0), 16: (0.0, 0.0), 36: (0.0, 0.0), 15: (0.0016, -0.0008),
-            6: (0.0537, -0.0246), 31: (0.0537, -0.0246), 37: (0.0537, -0.0246), 32: (0.0527, -0.0242)}
-
 # Original bytes of fields modified by the aperture patch, relative to each blade.
 # Each entry also records the mesh length and SHA-256 of the original mesh.
 # Hex preserves exact float bits, including signed zero.
@@ -257,176 +272,225 @@ ORIGINAL_MESH = {
         ]),
 }
 
-def blade(name):
-    tag = struct.pack("<I", len(name)) + name.encode() + b"\0"
-    at = d.find(tag, start)
-    if at < 0 or at - start > 600000:
-        sys.exit(f"{name} not found. Nothing changed.")
-    o = at + len(tag)
-    nv, nuv, nn = struct.unpack_from("<III", d, o)
-    if (nv, nuv, nn) != (44, 64, 29):
-        sys.exit(f"{name} is not the expected blade. Nothing changed.")
-    return o, nv, nuv, nn
-
-# Reconstruct only the original aperture fields in memory. Validate the rest
-# of each blade before writing anything; other assets may differ or move.
-source = bytearray(d)
-for name in NAMES:
-    o, _, _, _ = blade(name)
-    length, expected_hash, fields = ORIGINAL_MESH[name]
-    for offset, original_hex in fields:
-        original = bytes.fromhex(original_hex)
-        source[o + offset:o + offset + len(original)] = original
-    if hashlib.sha256(source[o:o + length]).hexdigest() != expected_hash:
-        sys.exit(f"{name}: incompatible or modified mesh. Nothing changed.")
-
-# The eight group tracks contain 60 transforms each. Move the entire
-# group (including its decoration) outward only during the last 12 keys.
-travel = float(sys.argv[3]) if len(sys.argv) > 3 else 1.35
-if not math.isfinite(travel) or not 0 <= travel <= 4:
-    sys.exit("Opening travel must be between 0 and 4.")
-TRACKS = {
-    1: (3801, "9a0e6888aab5e2aa01694cbf82061a9613854fb9d9a5a83eddeb2f94cfdfcafa", "08903e3bc1e39d3df88f3e3bc1e39d3d08903e3bc0e39d3df88f3e3bc1e39d3d04903e3bc0e39d3d04903e3bc0e39d3d08903e3bc0e39d3d02903e3bbfe39d3dff8f3e3bc1e39d3d02903e3bc0e39d3d00903e3bc0e39d3d00903e3bc0e39d3d"),
-    2: (413172, "051f4baf291fdbda6aaa6f1c810a17b475b395384d4e23f7290ee36c8d926731", "01b6673d80de563d00b6673d80de563d00b6673d80de563d00b6673d80de563d00b6673d80de563d01b6673d80de563d02b6673d80de563d00b6673d7fde563d01b6673d81de563d00b6673d80de563d01b6673d80de563d00b6673d80de563d"),
-    4: (428752, "61b660ddae8c9ed66f2d59b05ff67aaa19aeac01352e89684f02a8773a48823f", "00df563d69b667bd00df563d68b667bd00df563d68b667bd00df563d6bb667bd00df563d67b667bd01df563d68b667bd01df563d69b667bd00df563d67b667bd01df563d69b667bd01df563d66b667bd01df563d67b667bd00df563d68b667bd"),
-    5: (444231, "a4a7d84bbd96b1f845a4c6c5861c61cb8302d15ed0db283cded570848cd2f7e8", "18993ebb80e39dbd00993ebb80e39dbd00993ebb80e39dbd00993ebb80e39dbdf4983ebb81e39dbd00993ebb81e39dbd00993ebb80e39dbdfe983ebb7fe39dbdff983ebb80e39dbd00993ebb80e39dbd01993ebb80e39dbd00993ebb80e39dbd"),
-    6: (460000, "96f7ea4120710882a0037aa9dabdef8b9acb730e81f7987973c76e007ace5359", "01b667bd80de56bd00b667bd80de56bd00b667bd80de56bd00b667bd80de56bd00b667bd80de56bd01b667bd80de56bd02b667bd80de56bd00b667bd7fde56bd01b667bd81de56bd00b667bd80de56bd01b667bd80de56bd00b667bd80de56bd"),
-    7: (475580, "1a3c214bea2d320b6ca15250c45720e50cff37058b87a41cdbe3872431fa804b", "80e39dbd18993e3b80e39dbd08993e3b80e39dbd00993e3b7fe39dbd08993e3b81e39dbdf4983e3b81e39dbd00993e3b80e39dbd00993e3b80e39dbdfa983e3b80e39dbdff983e3b81e39dbdfe983e3b80e39dbd01993e3b80e39dbd00993e3b"),
-    8: (491261, "abc0b4ec5ed41c33dd5aa967140dc117d417bf1b2b99058da8db53bc2d8307e6", "80de56bd01b6673d80de56bd00b6673d80de56bd00b6673d7fde56bd02b6673d80de56bd00b6673d80de56bdffb5673d80de56bd00b6673d80de56bdffb5673d81de56bd01b6673d82de56bdfeb5673d81de56bd00b6673d80de56bd00b6673d"),
-    3: (506698, "f3d57e4ba67afcdbba342230da824e7cca1ccfd9286ef4f76be9b26c8c349998", "80e39d3d18993ebb80e39d3d08993ebb80e39d3d00993ebb7fe39d3d08993ebb81e39d3df4983ebb81e39d3d00993ebb80e39d3d00993ebb80e39d3dfa983ebb80e39d3dff983ebb81e39d3dfe983ebb80e39d3d01993ebb80e39d3d00993ebb"),
+# Blade orientation in eighth-turns, original bounding box and radius.
+BLADES = {
+    "polyhedron-10": (0, "80903ebbc0869fbda6c194bc68cd5b3d000000b5000000000e9ca83d"),
+    "polyhedron-32": (7, "00b667bd801298bda6c194bc0023a83c00000000000000004c9ca83d"),
+    "polyhedron-48": (5, "c01298bd3022a8bca6c194bc000000b568b6673d000000009a9ca83d"),
+    "polyhedron-66": (4, "d8cc5bbd00000000a6c194bc80983e3b80869f3d00000000be9ba83d"),
+    "polyhedron-82": (3, "0023a8bc00000000a6c194bc00b6673d8012983d000000004c9ca83d"),
+    "polyhedron-98": (2, "0000000080983ebba6c194bc80869f3dd8cc5b3d00000000bd9ba83d"),
+    "polyhedron-114": (1, "0000000000b667bda6c194bc8012983d0023a83c000000004c9ca83d"),
+    "polyhedron-130": (6, "80869fbdd8cc5bbda6c194bc0000000080993e3b00000000be9ba83d"),
 }
-for number, (offset, digest, saved) in TRACKS.items():
-    p = start + offset
-    if d[p-287:p-280] != f"{number}_group".encode():
-        sys.exit("Unexpected aperture group. Nothing changed.")
-    original = bytes.fromhex(saved)
-    for j in range(12):
-        pos = p + (48+j)*52 + 36
-        d[pos:pos+8] = original[j*8:j*8+8]
-    if hashlib.sha256(d[p:p+60*52]).hexdigest() != digest:
-        sys.exit("Unknown aperture animation. Nothing changed.")
-    if k != 1 and travel:
-        for j in range(12):
-            pos = p + (48+j)*52 + 36
-            x, y = struct.unpack_from("<2f", d, pos)
-            factor = 1 + travel * ((j+1)/12)**2
-            struct.pack_into("<2f", d, pos, x*factor, y*factor)
 
-# Restore exact bytes rather than recomputing floats at 1x.
-if k == 1:
-    for name in NAMES:
-        o, _, _, _ = blade(name)
-        _, _, fields = ORIGINAL_MESH[name]
-        for offset, original_hex in fields:
-            original = bytes.fromhex(original_hex)
-            d[o + offset:o + offset + len(original)] = original
-    f.write_bytes(d)
-    print("Original aperture restored.")
-    sys.exit(0)
+def require(ok):
+    if not ok:
+        sys.exit("Unexpected transition mesh. Nothing changed.")
 
-def points(o):
-    return [complex(*struct.unpack_from("<2f", source, o + 12 + 12 * i)) for i in range(44)]
+def bounds(points):
+    box = [fn(a) for fn in (min,max) for a in zip(*points)]
+    return pack("<7f", *box, max(math.hypot(*p) for p in points))
 
-first = points(blade(NAMES[0])[0])
-RIM = {i: complex(*xy) for i, xy in ORIGINAL.items()}
+def recover(name, o):
+    length, digest, fields = ORIGINAL_MESH[name]
+    limit = 47761 if name == NAMES[0] else 3880
+    shape = unpack_from("<3I", d, o)
+    require(shape in ((44,64,29),(52,78,29)))
+    added = shape[0] == 52
+    size = limit + 28 + (760 if added else 0)
+    raw = d[o:o+size]
+    require(len(raw)==size)
+    box = bytes.fromhex(BLADES[name][1])
+    if added:
+        require(unpack_from("<2I",raw,1608)==(44,2804))
+        require(raw[-28:]==bounds(list(iter_unpack("<3f",raw[12:636]))))
+        base = bytearray(pack("<3I",44,64,29)+raw[12:540]+raw[636:1148]
+                         +raw[1260:1608]+pack("<2I",36,2292)
+                         +raw[1616:3908]+raw[4420:-68]+box)
+    else:
+        base = raw
+        require(base[-28:]==box)
+        for pos, encoded in fields:
+            value = bytes.fromhex(encoded)
+            base[pos:pos+len(value)] = value
+    require(len(base)==limit+28 and hashlib.sha256(base[:length]).hexdigest()==digest)
+    return size, base
+
+def cross(a,b):
+    return (a.conjugate()*b).imag
+
+def plane(header, pts):
+    normal = [0.,0.,0.]
+    for (x,y,z),(a,b,c) in zip(pts,pts[1:]+pts[:1]):
+        normal[0] += (y-b)*(z+c)
+        normal[1] += (z-c)*(x+a)
+        normal[2] += (x-a)*(y+b)
+    original_normal = unpack_from("<3h",header)
+    length = math.copysign(math.hypot(*normal),sum(a*b for a,b in zip(normal,original_normal)))
+    require(abs(length)>1e-15)
+    unit = [q/length for q in normal]
+    distance = sum(sum(a*b for a,b in zip(unit,pt)) for pt in pts)/4
+    header[:6] = pack("<3h",*(round(q*32767) for q in unit))
+    header[8:12] = pack("<f",distance)
+
+def extend(name, base):
+    # Keep every original surface. Start the extension at the original rim.
+    points = list(iter_unpack("<3f",base[12:540]))
+    uv = list(iter_unpack("<2f",base[540:1052]))
+    angle = BLADES[name][0]*math.pi/4
+    turn = complex(math.cos(angle),math.sin(angle))
+    right = (2,31,32,41) if name=="polyhedron-66" else (6,31,32,37)
+    left = (3,15,16,40) if name=="polyhedron-66" else (7,15,16,36)
+    far = {}
+    for group, offset in ((left,complex(.0029,.0771)),(right,complex(.0566,.0525))):
+        delta = turn * offset * (k-1)
+        for i in group:
+            x,y,z = points[i]
+            far[i] = len(points)
+            pt = struct.unpack("<3f",pack("<3f",x+delta.real,y+delta.imag,z))
+            require(pt != points[i])
+            points.append(pt)
+
+    extra, refs = bytearray(), bytearray()
+    pos = 1408
+    for _ in range(36):
+        header = base[pos:pos+16]
+        stop = pos + 16 + 12*header[6]
+        row = list(iter_unpack("<4HI",base[pos+16:stop]))
+        pos = stop
+        hit = [j for j,c in enumerate(row) if c[0] in far]
+        if not hit:
+            continue
+        require(len(row)==4 and len(hit) in (2,4))
+        material = {bytes.fromhex("90adbd00"):262, bytes.fromhex("7042b700"):209}[bytes(header[12:])]
+        refs += pack("<BI",1,material)
+        if len(hit)==4:
+            panel = [(far[i],*c) for i,*c in row]
+        else:
+            a = next(j for j in hit if (j+1)%4 in hit)
+            b = (a+1)%4
+            panel = [row[b],row[a]]
+            for j, other in ((a,(a-1)%4),(b,(b+1)%4)):
+                i,t,*attrs = row[j]
+                h,r = row[other][:2]
+                delta = complex(*points[far[i]][:2])-complex(*points[i][:2])
+                value = complex(*uv[t])
+                if {row[a][0],row[b][0]} == {15,32}:
+                    # Continue the planar metal texture from the front.
+                    x,y,z = [complex(*points[c[0]][:2]) for c in row[:3]]
+                    l,m,n = [complex(*uv[c[1]]) for c in row[:3]]
+                    det = cross(y-x,z-x)
+                    require(abs(det)>1e-12)
+                    value += (cross(delta,z-x)*(m-l)+cross(y-x,delta)*(n-l))/det
+                else:
+                    # Continue the original repeat rate along the bevels.
+                    value += (value-complex(*uv[r]))*abs(delta)/math.dist(points[i],points[h])
+                panel.append((far[i],len(uv),*attrs))
+                uv.append((value.real,value.imag))
+        plane(header,[points[c[0]] for c in panel])
+        extra += header + b"".join(pack("<4HI",*c) for c in panel)
+
+    require(len(uv)==78 and len(extra)==512 and len(refs)==40)
+    return (pack("<3I",52,78,29) + base[12:540]
+            + b"".join(pack("<3f",*pt) for pt in points[44:])
+            + base[540:1052] + b"".join(pack("<2f",*t) for t in uv[64:])
+            + base[1052:1400] + pack("<2I",44,2804) + base[1408:3700]
+            + extra + base[3700:-28] + refs + bounds(points))
+
+
+# Each group has 60 keys. Its track ends just before its blade mesh.
+# Exact XY pairs for keys 49-60, with a digest of the full restored track.
+EXIT_KEYS = {
+    "polyhedron-10": (
+        "9a0e6888aab5e2aa01694cbf82061a9613854fb9d9a5a83eddeb2f94cfdfcafa",
+        "08903e3bc1e39d3df88f3e3bc1e39d3d08903e3bc0e39d3df88f3e3bc1e39d3d04903e3bc0e39d3d04903e3bc0e39d3d"
+        "08903e3bc0e39d3d02903e3bbfe39d3dff8f3e3bc1e39d3d02903e3bc0e39d3d00903e3bc0e39d3d00903e3bc0e39d3d"),
+    "polyhedron-32": (
+        "051f4baf291fdbda6aaa6f1c810a17b475b395384d4e23f7290ee36c8d926731",
+        "01b6673d80de563d00b6673d80de563d00b6673d80de563d00b6673d80de563d00b6673d80de563d01b6673d80de563d"
+        "02b6673d80de563d00b6673d7fde563d01b6673d81de563d00b6673d80de563d01b6673d80de563d00b6673d80de563d"),
+    "polyhedron-48": (
+        "61b660ddae8c9ed66f2d59b05ff67aaa19aeac01352e89684f02a8773a48823f",
+        "00df563d69b667bd00df563d68b667bd00df563d68b667bd00df563d6bb667bd00df563d67b667bd01df563d68b667bd"
+        "01df563d69b667bd00df563d67b667bd01df563d69b667bd01df563d66b667bd01df563d67b667bd00df563d68b667bd"),
+    "polyhedron-66": (
+        "a4a7d84bbd96b1f845a4c6c5861c61cb8302d15ed0db283cded570848cd2f7e8",
+        "18993ebb80e39dbd00993ebb80e39dbd00993ebb80e39dbd00993ebb80e39dbdf4983ebb81e39dbd00993ebb81e39dbd"
+        "00993ebb80e39dbdfe983ebb7fe39dbdff983ebb80e39dbd00993ebb80e39dbd01993ebb80e39dbd00993ebb80e39dbd"),
+    "polyhedron-82": (
+        "96f7ea4120710882a0037aa9dabdef8b9acb730e81f7987973c76e007ace5359",
+        "01b667bd80de56bd00b667bd80de56bd00b667bd80de56bd00b667bd80de56bd00b667bd80de56bd01b667bd80de56bd"
+        "02b667bd80de56bd00b667bd7fde56bd01b667bd81de56bd00b667bd80de56bd01b667bd80de56bd00b667bd80de56bd"),
+    "polyhedron-98": (
+        "1a3c214bea2d320b6ca15250c45720e50cff37058b87a41cdbe3872431fa804b",
+        "80e39dbd18993e3b80e39dbd08993e3b80e39dbd00993e3b7fe39dbd08993e3b81e39dbdf4983e3b81e39dbd00993e3b"
+        "80e39dbd00993e3b80e39dbdfa983e3b80e39dbdff983e3b81e39dbdfe983e3b80e39dbd01993e3b80e39dbd00993e3b"),
+    "polyhedron-114": (
+        "abc0b4ec5ed41c33dd5aa967140dc117d417bf1b2b99058da8db53bc2d8307e6",
+        "80de56bd01b6673d80de56bd00b6673d80de56bd00b6673d7fde56bd02b6673d80de56bd00b6673d80de56bdffb5673d"
+        "80de56bd00b6673d80de56bdffb5673d81de56bd01b6673d82de56bdfeb5673d81de56bd00b6673d80de56bd00b6673d"),
+    "polyhedron-130": (
+        "f3d57e4ba67afcdbba342230da824e7cca1ccfd9286ef4f76be9b26c8c349998",
+        "80e39d3d18993ebb80e39d3d08993ebb80e39d3d00993ebb7fe39d3d08993ebb81e39d3df4983ebb81e39d3d00993ebb"
+        "80e39d3d00993ebb80e39d3dfa983ebb80e39d3dff983ebb81e39d3dfe983ebb80e39d3d01993ebb80e39d3d00993ebb"),
+}
+
+# Number of original keys to preserve per opposite pair. Each includes
+# the first fully clear key in the 422 x 563 projection model, so the
+# interpolated segment crossing the border keeps its original speed.
+HOLD = dict(zip(NAMES, (57, 58, 55, 57, 58, 54, 55, 54)))
+
+def extend_exit(name, mesh):
+    # The group moves the blade and its trim together. Locate its keys
+    # relative to the mesh so other assets may be resized independently.
+    track = mesh - len(name) - 3196
+    require(unpack_from("<I", d, track-4)[0] == 60)
+    keys = d[track:track+60*52]
+    digest, saved = EXIT_KEYS[name]
+    xy = bytes.fromhex(saved)
+    positions = [52*i + 36 for i in range(48, 60)]
+    for j, pos in enumerate(positions):
+        keys[pos:pos+8] = xy[8*j:8*j+8]
+    require(hashlib.sha256(keys).hexdigest() == digest)
+
+    # Keep the original motion until this pair clears the border.
+    # Mostly linear travel limits the size of the last step on wide screens.
+    hold = HOLD[name]
+    for i, pos in enumerate(positions, 48):
+        if travel and i >= hold:
+            t = (i + 1 - hold) / (60 - hold)
+            factor = 1 + travel * t * (0.7 + 0.3*t)
+            x, y = unpack_from("<2f", keys, pos)
+            keys[pos:pos+8] = pack("<2f", x*factor, y*factor)
+        d[track+pos:track+pos+8] = keys[pos:pos+8]
+
+edits = []
 for name in NAMES:
-    o, nv, nuv, nn = blade(name)
-    V = o + 12
-    # Restore original UVs so repeated runs never accumulate changes.
-    UV = V + 12 * nv
-    d[UV:UV + 8 * nuv] = source[UV:UV + 8 * nuv]
-    mine = points(o)
-    # each blade is the first one turned in 45 degree steps (and sometimes shifted)
-    best = (0, 1, 0)
-    for step in range(8):
-        turn = cmath.exp(1j * cmath.pi / 4 * step)
-        for anchor in mine:
-            shift = anchor - turn * first[14]
-            hits = sum(min(abs(turn * a + shift - b) for b in mine) < 0.0012 for a in first)
-            if hits > best[0]:
-                best = (hits, turn, shift)
-    hits, turn, shift = best
-    if hits < 40:
-        sys.exit(f"{name} does not match the first blade. Nothing changed.")
-    changed = set()
-    for i, v in enumerate(mine):
-        back = (v - shift) / turn  # where this corner is on the first blade
-        for j, rim in RIM.items():
-            if abs(back - rim) < (0.0004 if rim else 0.0006):
-                base = 0j if j in (7, 16, 36, 15) else RIM[31]
-                new = v + turn * (base + complex(*OFF)) * (k - 1)
-                struct.pack_into("<2f", d, V + 12 * i, new.real, new.imag)
-                changed.add(i)
-                break
-    if len(changed) < 6:
-        sys.exit(f"{name}: outer corners not found. Nothing changed.")
-    pts = [struct.unpack_from("<3f", d, V + 12 * i) for i in range(nv)]
-    p = V + 12 * nv + 8 * nuv + 12 * nn
-    nf = struct.unpack_from("<I", d, p)[0]
-    p += 8
-    uv_updates = {}
-    faces = []
-    for _ in range(nf):  # refresh the culling planes of faces that changed
-        count = d[p + 6]
-        ix = [struct.unpack_from("<H", d, p + 16 + 12 * j)[0] for j in range(count)]
-        # Each face corner stores its vertex index followed by its UV index.
-        corners = [struct.unpack_from("<2H", source, p + 16 + 12 * j) for j in range(count)]
-        old = struct.unpack_from("<3h", source, p)
-        front = old in ((0, 0, 32767), (0, 0, 32766))
-        faces.append((front, corners))
+    tag = pack("<I",len(name)) + name.encode() + b"\0"
+    at = d.find(tag,start,start+600000)
+    require(at >= 0)
+    o = at + len(tag)
+    size, base = recover(name,o)
+    try:
+        extend_exit(name,o)
+        new = base if k==1 else extend(name,base)
+    except OverflowError:
+        parser.error("Reach or travel exceeds the file's numeric range. Nothing changed.")
+    edits.append((o,size,new))
+for o,size,new in reversed(edits):
+    d[o:o+size] = new
 
-        # Extend the original planar texture mapping along with the front face.
-        if k != 1 and front and set(ix) & changed:
-            def determinant(triangle):
-                a, b, c = [mine[i] for i, _ in triangle]
-                ab, ac = b - a, c - a
-                return ab.real * ac.imag - ab.imag * ac.real
-
-            # Use the least degenerate triangle as the original UV basis.
-            triangle = max(itertools.combinations(corners, 3),
-                           key=lambda tri: abs(determinant(tri)))
-            det = determinant(triangle)
-            if abs(det) < 1e-12:
-                sys.exit(f"{name}: degenerate UV basis. Nothing changed.")
-            a, b, c = [mine[i] for i, _ in triangle]
-            ua, ub, uc = [complex(*struct.unpack_from("<2f", source, UV + 8 * j))
-                          for _, j in triangle]
-            ab, ac = b - a, c - a
-            for i, j in corners:
-                if i not in changed:
-                    continue
-                delta = complex(*pts[i][:2]) - mine[i]
-                s = (delta.real * ac.imag - delta.imag * ac.real) / det
-                t = (ab.real * delta.imag - ab.imag * delta.real) / det
-                original_uv = complex(*struct.unpack_from("<2f", source, UV + 8 * j))
-                new_uv = original_uv + s * (ub - ua) + t * (uc - ua)
-                if j in uv_updates and abs(uv_updates[j] - new_uv) > 1e-5:
-                    sys.exit(f"{name}: conflicting UV updates. Nothing changed.")
-                uv_updates[j] = new_uv
-
-        # Restore original planes before recalculating them.
-        d[p:p + 6] = source[p:p + 6]
-        d[p + 8:p + 12] = source[p + 8:p + 12]
-        if k != 1 and set(ix) & changed:
-            new = [0.0, 0.0, 0.0]
-            for i, j in zip(ix, ix[1:] + ix[:1]):
-                (x1, y1, z1), (x2, y2, z2) = pts[i], pts[j]
-                new[0] += (y1 - y2) * (z1 + z2)
-                new[1] += (z1 - z2) * (x1 + x2)
-                new[2] += (x1 - x2) * (y1 + y2)
-            length = sum(v * v for v in new) ** 0.5
-            if length > 1e-9:
-                sign = 1 if sum(a * b for a, b in zip(new, old)) > 0 else -1
-                new = [sign * v / length for v in new]
-                struct.pack_into("<3h", d, p, *(round(v * 32767) for v in new))
-                struct.pack_into("<f", d, p + 8, sum(a * b for i in ix for a, b in zip(new, pts[i])) / count)
-        p += 16 + 12 * count
-    # Do not change UVs shared with stationary vertices or other surfaces.
-    for front, corners in faces:
-        for i, j in corners:
-            if j in uv_updates and (i not in changed or not front):
-                sys.exit(f"{name}: UV shared with another surface. Nothing changed.")
-    for j, uv in uv_updates.items():
-        struct.pack_into("<2f", d, UV + 8 * j, uv.real, uv.imag)
-f.write_bytes(d)
-print(f"All eight transition blades set to {k:g}x reach.")
+changed = d != f.read_bytes()
+if changed:
+    with tempfile.NamedTemporaryFile(dir=f.parent,delete=False) as tmp:
+        tmp.write(d)
+    pathlib.Path(tmp.name).replace(f)
+print(f"{'Updated' if changed else 'Already set, no changes to'} {f.resolve()}")
+print(f"Blade reach {k:g}x | Extra travel {travel:g} | Final pivot radius {1+travel:g}x")
+if k == 1:
+    print("Original blade geometry and motion restored.")
+elif travel == 0:
+    print("Original opening motion retained.")
+else:
+    print("Portrait timing active. All eight blades use the selected travel.")
