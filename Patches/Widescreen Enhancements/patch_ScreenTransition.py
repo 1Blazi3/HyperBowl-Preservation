@@ -1,9 +1,10 @@
-r"""Extend the screen transition while protecting the bordered portrait view.
-  py patch_ScreenTransition_portrait.py "C:\path\to\Data"             (3x reach, 1 extra travel)
-  py patch_ScreenTransition_portrait.py "C:\path\to\Data" 3 0.6      (3x reach, 0.6 extra travel)
-  py patch_ScreenTransition_portrait.py "C:\path\to\Data" 3 0        (3x reach, stock motion)
-  py patch_ScreenTransition_portrait.py "C:\path\to\Data" original   (restore geometry and motion)
+r"""Extend the screen transition with a smooth opening.
+  py patch_ScreenTransition.py "C:\path\to\Data"             (3x reach, 1 extra travel)
+  py patch_ScreenTransition.py "C:\path\to\Data" 3 0.6      (3x reach, 0.6 extra travel)
+  py patch_ScreenTransition.py "C:\path\to\Data" 3 0        (3x reach, stock motion)
+  py patch_ScreenTransition.py "C:\path\to\Data" original   (restore geometry and motion)
 
+All eight blades gain extra travel gradually over opening keys 53-60.
 Travel is added to the original pivot radius. A value of 1 doubles the
 final radius. A reach of 1 by itself restores the original transition.
 """
@@ -34,7 +35,7 @@ start = d.find(struct.pack("<I", 13) + b"wipe_eye_v1v1\0")
 if start < 0:
     sys.exit("Transition model not found. Nothing changed.")
 NAMES = ["polyhedron-%d" % n for n in (10, 32, 48, 66, 82, 98, 114, 130)]  # the eight blades
-# Original bytes of fields modified by the aperture patch, relative to each blade.
+# Original mesh fields stored relative to each blade.
 # Each entry also records the mesh length and SHA-256 of the original mesh.
 # Hex preserves exact float bits, including signed zero.
 ORIGINAL_MESH = {
@@ -436,10 +437,7 @@ EXIT_KEYS = {
         "80e39d3d00993ebb80e39d3dfa983ebb80e39d3dff983ebb81e39d3dfe983ebb80e39d3d01993ebb80e39d3d00993ebb"),
 }
 
-# Number of original keys to preserve per opposite pair. Each includes
-# the first fully clear key in the 422 x 563 projection model, so the
-# interpolated segment crossing the border keeps its original speed.
-HOLD = dict(zip(NAMES, (57, 58, 55, 57, 58, 54, 55, 54)))
+OPENING_KEYS = 8
 
 def extend_exit(name, mesh):
     # The group moves the blade and its trim together. Locate its keys
@@ -454,13 +452,11 @@ def extend_exit(name, mesh):
         keys[pos:pos+8] = xy[8*j:8*j+8]
     require(hashlib.sha256(keys).hexdigest() == digest)
 
-    # Keep the original motion until this pair clears the border.
-    # Mostly linear travel limits the size of the last step on wide screens.
-    hold = HOLD[name]
-    for i, pos in enumerate(positions, 48):
-        if travel and i >= hold:
-            t = (i + 1 - hold) / (60 - hold)
-            factor = 1 + travel * t * (0.7 + 0.3*t)
+    # Apply the same quadratic acceleration to all blades over the final eight keys.
+    for key, pos in enumerate(positions, 49):
+        if travel and key > 60 - OPENING_KEYS:
+            t = (key - (60 - OPENING_KEYS)) / OPENING_KEYS
+            factor = 1 + travel * t**2
             x, y = unpack_from("<2f", keys, pos)
             keys[pos:pos+8] = pack("<2f", x*factor, y*factor)
         d[track+pos:track+pos+8] = keys[pos:pos+8]
@@ -493,4 +489,4 @@ if k == 1:
 elif travel == 0:
     print("Original opening motion retained.")
 else:
-    print("Portrait timing active. All eight blades use the selected travel.")
+    print(f"All eight blades accelerate over the final {OPENING_KEYS} opening keys.")
