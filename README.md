@@ -2,11 +2,11 @@
 
 Start with **Build.cmd** or run `py builder_gui.py` for the graphical builder. Build into a new folder so the game, settings DLL, configuration and banner mesh stay together.
 
-## Game timing
-
-The default **Classic** clock advances 10.60 game seconds in 10 real seconds. It matches the original pace at 60 game updates per second and keeps that pace at higher update rates. For a one-to-one clock, tick **Use real-time game clock** in the builder or append `--clock realtime` to the build command. Use `--clock original` for the unmodified, update-dependent clock.
-
-The clock affects gameplay as well as the countdown. Pause handling and the 50 ms limit per update still apply. To change an existing build, see [Game clock](Patches/README.md#game-clock).
+Special Mentions:
+Lucas C for Starting off with preserving the Arcade Edition - https://lucasc.me/post/hyperbowl-arcade-edition-windows-11-patch
+Raymond F for unpacking the EXE removing the broken DRM p https://github.com/Raymonf/HyperBowl-unpacked
+Dege for creating DGVoodoo2 which helps making the game look & work better for modern Windows & resolutions - dege.fw.hu / https://github.com/dege-diosg/dgVoodoo2
+Technicat for trying to keep the game alive on modern platforms & mobile devices with their licenced Unity Port - https://technicat.itch.io/hyperbowl
 
 ## Fixes and enhancements
 
@@ -23,6 +23,10 @@ Every build applies graphics fixes followed by widescreen enhancements. See the 
 | San Francisco | Adds fill lighting to the trucks that appeared too dark on the bridge. |
 | Tokyo | Corrects a single frame where the lead train carriage faces backwards on the bridge. |
 | High Seas | Moves the island on the right closer to the ship to prevent clipping with the clouds. |
+
+Game timing:
+The default **Classic** clock advances 10.60 game seconds in 10 real seconds. It matches the original pace at 60 game updates per second and keeps that pace at higher update rates. For a one-to-one clock, tick **Use real-time game clock** in the builder or append `--clock realtime` to the build command. Use `--clock original` for the unmodified, update-dependent clock.
+The clock affects gameplay as well as the countdown. Pause handling and the 50 ms limit per update still apply. To change an existing build, see [Game clock](Patches/README.md#game-clock).
 
 ### Widescreen enhancements
 
@@ -120,10 +124,8 @@ A default build contains 277 files. The six files at the top level are the game 
 | Arcade | [HyperSetup-111d.exe](https://archive.org/download/hyper-setup-111d/HyperSetup-111d.exe) uses the embedded cabinet |
 | Arcade | [HyperBowlArcadeEdition.zip](https://technicat.itch.io/hyperbowl) is listed as **HyperBowl Arcade Edition CD** and uses `hypercd/HyperDist/Data` |
 
-The links identify third-party sources. The builder reads local files only. The two tested Arcade ISOs contain identical copies of all 244 Data files, including the 81 used here. Their setup and autorun files, licence and Arcade executables differ. Either image produces the same game.
 
 You can also choose the disc root of either edition. It never runs an installer or the Arcade game. The Arcade ZIP contains all required files as supplied. Skip UpdateCD.exe and hb-sp2fix.exe. Neither is a complete Arcade source. The Plus executable is required because it forms the base of the finished game.
-
 The ISO and download options check the exact tested revisions before extracting with Windows tar.exe or expand.exe. For a differently mastered disc, try the game folder on the mounted disc. The same game file checks apply. If a check fails, confirm the edition and use clean source files. Temporary extraction happens alongside the output and is cleaned up automatically.
 
 ## Command line
