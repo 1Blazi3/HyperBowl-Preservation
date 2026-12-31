@@ -31,27 +31,6 @@ BASE = {
 }
 
 
-# Accept only exact copies of earlier releases when upgrading in place.
-PREVIOUS = {
-    679:'d276ec12356a8a71', 660:'a161e049c704952e', 785:'efa57971ad7f7363',
-    1236:'a7398ad7157f42ec', 716:'030934418ea34e51', 501:'84409d7543fb8cc7',
-    534:'eb2bb8922ae36d46',
-}
-
-
-SECOND = {
-    660:'1a8afdb746ae077d', 716:'b4abfc90ebb3b076', 501:'5fc2eb24a791ec90',
-    534:'41e1c381ed746628', 513:'32fc1e6b41bdc99f',
-}
-
-
-THIRD = {748:'468afc28bee07366', 653:'e1645a862b0e2b5c', 716:'5a8883689aeaf061'}
-
-
-FIFTH = {716:'53a15789a4842e20'}
-FOURTH = {716:'02304e25f5bff325'}
-
-
 def require(ok, message):
     if not ok:
         raise SystemExit(message + '. Nothing changed.')
@@ -285,7 +264,7 @@ def extend(meshes):
 
     # Use the complete recessed-window office beside Sony. Rotate it a
     # quarter turn so its long wall follows the cross street and its short
-    # wall faces Sony. The old upper window strip ended at X = -23.5.
+    # wall faces Sony. The original upper window strip ends at X = -23.5.
     block = meshes[748]
     # Align the rear wall with Sony, clear of the crossing and its pavement.
     rear = max(x for x,y,z in block.points)
@@ -355,10 +334,11 @@ def extend(meshes):
             # The foot of the original ground floor is slightly inset.
             left = 31.44193 if k==0 and row==64 else x
             panel(501,501,row,mat,left,x+8.158,-171.96742)
+    shop_z = -163.38908
     for k in range(5):
         x = 26.78482+16.714*k
         for row,mat in ((13,1308),(1,1295)):
-            panel(534,534,row,mat,x,x+16.714,-163.38908)
+            panel(534,534,row,mat,x,x+16.714,shop_z)
 
     # The highway vehicles reach X=62.2. Follow their route until the
     # near rail reaches X=66, then turn the empty span parallel to the road.
@@ -368,6 +348,10 @@ def extend(meshes):
     split = (66-near[0])/dx
     for tail in (False,True):
         for j,(header,corners) in enumerate(bridge.rows):
+            # The fascia hides the underside. Avoid depth conflicts where
+            # the dark horizontal face would intersect its front edge.
+            if j==0:
+                continue
             points,coords = [],[]
             for vi,ui,*_ in corners:
                 x,y,z = bridge.points[vi]
@@ -386,6 +370,22 @@ def extend(meshes):
                 header = pack('<3h',0,0,nz)+header[6:]
             bridge.add(header,points,coords,[c[4] for c in corners],
                        1139 if j in (1,2) else 1292)
+            if j==9:
+                # The bridge emerges from the shopfront before the original
+                # span ends. Cover that section too, with room for low views.
+                edge = points[:2]
+                if not tail:
+                    x,y,z = edge[1]
+                    edge[1] = (x+(shop_z-z)*dx/dz,y,shop_z)
+                for i in (1,0):
+                    x,y,z = edge[i]
+                    drop = 0.16 + 0.05*(z-shop_z)
+                    edge.append((x,y-drop,z))
+                uv = [coords[i] for i in (0,1,1,0)]
+                colours = [corners[i][4] for i in (0,1,1,0)]
+                normal = (0,0,32767) if tail else (-11516,0,30676)
+                face = pack('<3hB',*normal,len(edge))+header[7:]
+                bridge.add(face,edge,uv,colours,1292)
 
 
 def patch(data, restore=False):
@@ -398,7 +398,7 @@ def patch(data, restore=False):
         start,length,raw = records[i]
         edited = meshes[i].finish()
         existing = data[start:start+length]
-        require(existing in (raw,edited) or hashlib.sha256(existing).hexdigest()[:16] in (PREVIOUS.get(i),SECOND.get(i),THIRD.get(i),FOURTH.get(i),FIFTH.get(i)),
+        require(existing in (raw,edited),
                 f'Unrecognised edits to mesh {i}')
         result[start:start+length] = raw if restore else edited
     require(not any(result[len(data):]), 'Not enough free Tokyo padding')
