@@ -1,4 +1,5 @@
 r"""Adjust the two SF bridge truck materials in the converted Plus level5.dat.
+  This fixes the lighting as the appear too dark otherwise
 
   py patch_sf_truck_lighting.py "C:\path\to\Data"           (0.15 fill)
   py patch_sf_truck_lighting.py "C:\path\to\Data" 0.10      (less fill)

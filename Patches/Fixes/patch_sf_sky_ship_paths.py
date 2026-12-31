@@ -1,4 +1,5 @@
-r"""Continue the SF sky ships past the bridge using their existing idle frames.
+r"""Continue the SF sky ships past the bridge using their existing idle frames
+  causing blackdots/lines in the bridge.
 
   py patch_sf_sky_ship_paths.py "C:\path\to\Data"
   py patch_sf_sky_ship_paths.py "C:\path\to\Data" original

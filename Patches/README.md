@@ -1,4 +1,22 @@
-# Graphics patches
+# Game patches
+
+## Game clock
+
+Close the game. From the build tools folder, run the following command with your game folder and preferred mode. This edits only the clock in Hyperbowl.exe. You can switch modes without rebuilding.
+
+```cmd
+py Patches\Fixes\patch_game_clock.py "D:\Games\HyperBowl" realtime
+```
+
+| Mode | Game seconds per 10 real seconds |
+| --- | --- |
+| `classic` (default) | 10.60, matching the original at 60 updates per second |
+| `realtime` | 10.00 |
+| `original` | Restores the original code. Speed varies with game update rate. |
+
+The builder patches the executable separately after the graphics patches. Both fixed modes retain the 50 ms cap per update, so long stalls can slow the game clock.
+
+## Graphics patches
 
 The builder runs all five fixes, then all eleven enhancements, in the order below. Close the game before changing a patch. Run scripts from the extracted tools folder against the built game's Data directory. Append `original` to undo a patch or omit it to apply the default.
 

@@ -75,7 +75,11 @@ class Window:
                 button.grid(row=2*i+1, column=j+1, columnspan=1 if i<2 else 2,
                             sticky='nsew', padx=(6,0))
                 self.controls.append(button)
-        ttk.Separator(body).grid(row=8,column=0,columnspan=3,sticky='ew',pady=(22,12))
+        self.realtime = tk.BooleanVar(value=False)
+        timing = ttk.Checkbutton(body, variable=self.realtime,
+                                 text='Use real-time game clock (1.00×) instead of classic timing (1.06×)')
+        timing.grid(row=8,column=0,columnspan=3,sticky='w',pady=(18,12))
+        self.controls.append(timing)
         self.status = tk.StringVar(value='Using one disc drive? Select it twice and insert the Plus disc first.')
         tk.Label(body,textvariable=self.status,fg='#243e60',bg='#f3f5fa',
                  font=('Segoe UI',9),anchor='w',justify='left',wraplength=580).grid(
@@ -128,9 +132,10 @@ class Window:
         self.progress.place(x=0,y=0,relwidth=1,relheight=1)
         self.progress.start(20)
         self.status.set('Checking the selected files...')
-        threading.Thread(target=self.worker,args=(paths,)).start()
+        clock = 'realtime' if self.realtime.get() else 'classic'
+        threading.Thread(target=self.worker,args=(paths,clock)).start()
 
-    def worker(self,paths):
+    def worker(self,paths,clock='classic'):
         def swap():
             reply = queue.Queue()
             self.events.put(('swap',reply))
@@ -138,7 +143,7 @@ class Window:
                 raise ValueError('Disc swap cancelled. No game was created.')
         try:
             with contextlib.redirect_stdout(Progress(self.events)):
-                build(*paths,swap=swap)
+                build(*paths,swap=swap,clock=clock)
         except (Exception,SystemExit) as exc:
             self.events.put(('error', str(exc) or 'Input check failed. Verify the source editions.'))
         else:

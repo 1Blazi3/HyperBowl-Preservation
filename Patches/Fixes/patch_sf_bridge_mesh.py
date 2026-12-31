@@ -1,10 +1,20 @@
-r"""Split the large San Francisco mesh into three pieces, or merge it back.
+r"""Fix distorted geometry on the San Francisco bridge in HyperBowl Plus.
 
-  py patch_sf_bridge_mesh.py "C:\path\to\Data"
-  py patch_sf_bridge_mesh.py "C:\path\to\Data" original
+  py patch_sf_bridge_mesh.py "C:\path\to\Data"           (apply the fix by default)
+  py patch_sf_bridge_mesh.py "C:\path\to\Data" apply     (split the bridge into three meshes)
+  py patch_sf_bridge_mesh.py "C:\path\to\Data" original  (restore the single mesh)
 
-Keep bridge_layout.zlib beside this script. Restore the widescreen bridge
-extension first if enabled. The extension also owns the traffic animation.
+The Arcade bridge has 1,824 vertices in a single mesh. Plus can transform
+up to 1,575 vertices per mesh. Exceeding that limit can cause parts of
+the bridge to stretch across the screen.
+
+The patch splits the bridge in level5.dat into three meshes with 544, 841
+and 494 vertices. Each fits within the Plus limit. The pieces share some
+vertices along their edges, so the bridge keeps its original shape.
+
+Keep bridge_layout.zlib beside this script. If you use the widescreen
+bridge extension (patch_sf_bridge.py), apply it after this fix and undo
+it before restoring the single mesh. The extension also controls traffic.
 """
 import argparse
 import hashlib

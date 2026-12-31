@@ -67,7 +67,7 @@ def title_logo(data):
     return image
 
 
-def build(plus, arcade, wrapper, output, swap=None):
+def build(plus, arcade, wrapper, output, swap=None, *, clock='classic'):
     if not __debug__:
         raise ValueError('Run Python without -O so all conversion checks are active.')
     if output.exists():
@@ -126,7 +126,9 @@ def build(plus, arcade, wrapper, output, swap=None):
                 sys.argv = previous
         check_inventory(data,record)
         # The aperture and trophy meshes grow common.dat after the initial check.
-        image = bytearray(exe)
+        print(f'Applying game clock ({clock})', flush=True)
+        timing = runpy.run_path(str(ROOT/'Patches'/'Fixes'/'patch_game_clock.py'))
+        image = timing['patch_clock'](exe, clock)
         struct.pack_into('<I', image, 0x14af9, (data/'common.dat').stat().st_size)
         (game/'Hyperbowl.exe').write_bytes(image)
         game.rename(output)
@@ -139,6 +141,8 @@ def main():
     parser.add_argument('arcade', nargs='?', help='Arcade folder, ZIP, ISO or HyperSetup-111d.exe')
     parser.add_argument('wrapper', nargs='?', help='dgVoodoo2_87_8.zip')
     parser.add_argument('output', nargs='?', help='New game folder')
+    parser.add_argument('--clock', choices=('classic', 'realtime', 'original'),
+                        default='classic', help='Classic 1.06x (default), real time 1.00x or unmodified')
     args = parser.parse_args()
     def ask(value, prompt, default=None):
         if value is None:
@@ -151,7 +155,7 @@ def main():
     local = ROOT/'dgVoodoo2_87_8.zip'
     wrapper = ask(args.wrapper or (local if local.is_file() else None), 'dgVoodoo2_87_8.zip')
     output = ask(args.output, f'New output folder (Enter for {ROOT/"HyperBowl"})', ROOT/'HyperBowl')
-    build(plus, arcade, wrapper, output)
+    build(plus, arcade, wrapper, output, clock=args.clock)
 
 
 if __name__ == '__main__':

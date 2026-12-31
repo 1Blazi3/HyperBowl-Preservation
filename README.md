@@ -2,6 +2,12 @@
 
 Start with **Build.cmd** or run `py builder_gui.py` for the graphical builder. Build into a new folder so the game, settings DLL, configuration and banner mesh stay together.
 
+## Game timing
+
+The default **Classic** clock advances 10.60 game seconds in 10 real seconds. It matches the original pace at 60 game updates per second and keeps that pace at higher update rates. For a one-to-one clock, tick **Use real-time game clock** in the builder or append `--clock realtime` to the build command. Use `--clock original` for the unmodified, update-dependent clock.
+
+The clock affects gameplay as well as the countdown. Pause handling and the 50 ms limit per update still apply. To change an existing build, see [Game clock](Patches/README.md#game-clock).
+
 ## Fixes and enhancements
 
 TLDR: Imports all lanes from the Arcade Edition into the Plus Edition, retaining the interactive lane selection screen. Various fixes & enhancements are applied to fix original bugs & to make the game work/look better on modern displays.
