@@ -27,7 +27,8 @@ FIXES = (
 )
 ENHANCEMENTS = (
     'patch_sf_gutter_signs.py', 'patch_sf_bridge.py', 'patch_sf_sky.py',
-    'patch_tokyo_sky.py', 'patch_tokyo_traffic.py', 'patch_rome_sky.py',
+    'patch_tokyo_sky.py', 'patch_tokyo_crossroads.py', 'patch_tokyo_traffic.py',
+    'patch_rome_sky.py',
     'patch_classic_walls.py', 'patch_ScreenTransition.py',
 )
 PATCHES = ([Path('Fixes')/name for name in FIXES] +

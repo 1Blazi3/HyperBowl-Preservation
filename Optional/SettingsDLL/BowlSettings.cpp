@@ -447,6 +447,7 @@ static int startupDisplay(){
                live::applyProfile(previous,next);
     };
     const auto path=gameDirectory()/"HyperBowl.ini";
+    textureClamp::load(path);
     live::limitHudWidth.store(gameConfig::read(path,L"HUDWidth")=="16:9");
     const auto resolution=gameConfig::read(path,L"Resolution");
     const auto layout=gameConfig::read(path,L"Layout");

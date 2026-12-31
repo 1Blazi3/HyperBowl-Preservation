@@ -26,6 +26,7 @@ Every build applies graphics fixes followed by widescreen enhancements. See the 
 | San Francisco | Extends both ends of the bridge and the traffic routes that cross it. |
 | San Francisco | Widens and raises the sky backdrop. |
 | Tokyo | Extends the sky, haze, water, waterfront lights and skyline. |
+| Tokyo | Extends the buildings at all three crossroads, adds windows and shopfronts to blank walls and continues the bridge at the last crossing. |
 | Tokyo | Doubles the length of 34 traffic routes and adds 68 animations to maintain traffic density. |
 | Pins of Rome | Expands the sky and cloud coverage. |
 | Classic | Extends the rear brick walls and roof trim. |
@@ -58,9 +59,24 @@ Some transparent textures showed a dark line where the opposite edge wrapped int
 | Lane | Texture | Clamped edges |
 | --- | --- | --- |
 | San Francisco | Lamp post (street light) | Left and right |
+| Tokyo | Pedestrians (`tt_person_a`, `tt_girl_front`, `tt_boy_front`) | Top and bottom |
 | Pins of Rome | Central Roman statue | Top and bottom |
 | Pins of Rome | Fire animation (all six frames) | Top and bottom |
 | High Seas | Lighthouse | Top and bottom |
+
+Edit `[TextureClamps]` at the bottom of `HyperBowl.ini` beside the game EXE. Restart the game to load changes. To change the defaults for future builds, edit `Builder/Runtime/HyperBowl.ini` instead.
+
+```ini
+Tokyo tt_person_a = 64x128  ca24c8bb  V
+```
+
+The label is for readability. The DLL matches the dimensions and eight-digit FNV-1a fingerprint of the base RGBA pixels. Use `U` for left and right, `V` for top and bottom or `UV` for both. Put `;` at the start of a line to disable it. Keep one entry per texture. A missing or empty section disables these overrides.
+
+To list candidate entries for a lane, run the following from the tools folder. Copy only the affected texture's line and choose the axis that shows the seam. The helper prints `V` by default and does not edit the game.
+
+```powershell
+py Optional/texture_clamps.py "C:\Games\HyperBowl\Data\level6.dat"
+```
 
 The **HyperBowl title logo** had a similar seam. The builder makes the leftmost and rightmost pixel columns transparent at six texture sizes, from 256 x 256 down to 8 x 8. This fixes the logo without changing how the game wraps it.
 

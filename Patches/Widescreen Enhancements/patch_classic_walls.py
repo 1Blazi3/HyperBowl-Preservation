@@ -145,8 +145,19 @@ def extend(n, start, end, dx, dz):
     x, _, z = point(o, start)
     a, _, c = point(o, end)
     du = (u(indices[end]) - u(indices[start])) * math.hypot(dx, dz) / math.hypot(a-x, c-z)
-    for j in {j for _, face in faces for i, j in face if i in moved}:
-        struct.pack_into("<f", d, uv + 8 * j, u(j) + du)
+    shifts = {j: du for _, face in faces for i, j in face if i in moved}
+    if n == 215:
+        # Upper right trim tapers. Each long edge has its own U spacing.
+        # The four far corners pair with the four near corners in order.
+        for i in moved:
+            near, far = indices[i - 4], indices[i]
+            x, _, z = point(o, i - 4)
+            a, _, c = point(o, i)
+            before = math.hypot(a - x, c - z)
+            after = math.hypot(a + dx - x, c + dz - z)
+            shifts[far] = (u(far) - u(near)) * (after / before - 1)
+    for j, shift in shifts.items():
+        struct.pack_into("<f", d, uv + 8 * j, u(j) + shift)
     for i in moved:
         x, y, z = point(o, i)
         struct.pack_into("<3f", d, o + 12 + i * 12, x + dx, y, z + dz)

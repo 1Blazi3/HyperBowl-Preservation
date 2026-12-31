@@ -1,6 +1,6 @@
 # Graphics patches
 
-The builder runs all five fixes, then all eight enhancements, in the order below. Close the game before changing a patch. Run scripts from the extracted tools folder against the built game's Data directory. Append `original` to undo a patch or omit it to apply the default.
+The builder runs all five fixes, then all nine enhancements, in the order below. Close the game before changing a patch. Run scripts from the extracted tools folder against the built game's Data directory. Append `original` to undo a patch or omit it to apply the default.
 
 ## Fixes
 
@@ -20,12 +20,22 @@ The builder runs all five fixes, then all eight enhancements, in the order below
 | patch_sf_bridge.py | Extend the bridge and its traffic |
 | patch_sf_sky.py | 5.5× width, 3× height |
 | patch_tokyo_sky.py | 3.2× sky, 1.5× water, automatic strip, skyline offsets 175 and 195 |
+| patch_tokyo_crossroads.py | Extend the street fronts at all three crossings and the bridge at the last one |
 | patch_tokyo_traffic.py | 2× traffic, 68 additional animations |
 | patch_rome_sky.py | 3× width, 2.5× disc, 1.5× height and cloud coverage |
 | patch_classic_walls.py | 2.25× reach |
 | patch_ScreenTransition.py | 3× reach |
 
 To undo all changes, run the enhancements in reverse order followed by the fixes in reverse order. The Tokyo traffic script manages the extra animation files when switching between original, 2 and 3.
+
+## Tokyo crossroads
+
+The crossroads patch uses the lane's own window, brick and shopfront textures. It covers the dark walls at the first crossing, continues the shops and offices at the second and extends both sides of the last crossing along with the diagonal bridge. One background office rises above the low shops with a gap for Tokyo Tower. The patch can be applied or undone independently of the Tokyo sky, train and traffic patches.
+
+```powershell
+py "Patches\Widescreen Enhancements\patch_tokyo_crossroads.py" "C:\Games\HyperBowl\Data"
+py "Patches\Widescreen Enhancements\patch_tokyo_crossroads.py" "C:\Games\HyperBowl\Data" original
+```
 
 ## San Francisco
 

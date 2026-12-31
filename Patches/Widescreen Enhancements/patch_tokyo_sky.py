@@ -11,6 +11,7 @@ The lights follow the water unless given a numeric extension. To stretch the
 water to the skybox walls, explicitly use auto for the water width.
 The star field repeats across the front and joins both sides and the ceiling.
 The reflected sky uses the same corner mapping.
+The black waterfront extends 72 units inland even with no added buildings.
 Skyline reach is in game units. Only complete groups are added.
 """
 import sys, struct, pathlib, base64, zlib, math, random
@@ -919,7 +920,8 @@ def restore_meshes(data):
                      (nn == on or (name in MIRROR and nv > ov and nn == 2*on)) and
                      (nuv, nf, size) == (ou, of * (nv // ov), os * (nv // ov)))
         elif name == "polyhedron-573":
-            valid = (nv, nn, nf, size) == (ov, on, of, os) and ou <= nuv <= ou + 65535
+            valid = (nv in (ov, ov + 21) and (nn, nf, size) == (on, of, os)
+                     and ou <= nuv <= ou + 65535)
         else:
             valid = counts == (ov, ou, on, of, os)
         if not valid or data[end:end + len(boundary)] != boundary:
@@ -1121,6 +1123,47 @@ if added:
     if any(d[-len(added):]):
         sys.exit("Not enough padding for the strip. Nothing changed.")
     del d[-len(added):]  # the file ends in zero padding, so keep its original size
+# Keep the waterfront flat under the last row of buildings (Z = -66.64).
+# The rear vertices also belong to streets and the tunnel. Give only the
+# black surface its own rear edge, leaving the central opening untouched.
+def extend_waterfront():
+    start, _, counts = mesh_bounds(d, "polyhedron-573")
+    vertices, texcoords, normals, _, _ = counts
+    vertex_start = start + 12
+    uv_start = vertex_start + 12 * vertices
+    face = uv_start + 8 * texcoords + 12 * normals + 8
+    rear = bytearray()
+    # The two banks use front corners 415..424 and 425..435 respectively.
+    for index in range(415, 436):
+        x, y, z = struct.unpack_from("<3f", d, vertex_start + 12 * index)
+        if abs(z + 14.402) > 0.001 or abs(y - 50.142) > 0.001:
+            sys.exit("Unexpected Tokyo waterfront edge. Nothing changed.")
+        rear += struct.pack("<3f", x, y, -72.0)
+
+    for index in range(135):
+        count = d[face + 6]
+        if 112 <= index <= 120 or 125 <= index <= 134:
+            first = index - 112 if index <= 120 else 10 + index - 125
+            corners = [struct.unpack_from("<H", d, face + 16 + 12*j)[0]
+                       for j in range(count)]
+            if corners != [357+first, 358+first, 416+first, 415+first]:
+                sys.exit("Unexpected Tokyo waterfront faces. Nothing changed.")
+            # Horizontal face with upward normal and original material/UVs.
+            struct.pack_into("<3h", d, face, 0, 32767, 0)
+            struct.pack_into("<f", d, face + 8, struct.unpack_from("<f", rear, 12*first + 4)[0])
+            struct.pack_into("<H", d, face + 16, vertices + first)
+            struct.pack_into("<H", d, face + 28, vertices + first + 1)
+        face += 16 + 12 * count
+
+    if any(d[-len(rear):]):
+        sys.exit("Not enough padding for the waterfront. Nothing changed.")
+    d[uv_start:uv_start] = rear
+    del d[-len(rear):]
+    struct.pack_into("<I", d, start, vertices + len(rear)//12)
+
+
+extend_waterfront()
+
 # Keep original group spacing, orientation and depth, including the
 # angled tower on its low podium and the recessed waterfront blocks.
 # A group moves as one unit, so a reach limit cannot split a walkway.

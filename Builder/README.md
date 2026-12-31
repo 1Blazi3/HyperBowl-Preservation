@@ -41,5 +41,5 @@ The builder copies these three files from `Runtime` into the game folder beside 
 | File | Purpose |
 | --- | --- |
 | `Runtime/BowlSettings.dll` | Provides the in-game settings menu and handles display and HUD changes. The [DLL source](../Optional/SettingsDLL/) is included for developers. |
-| `Runtime/HyperBowl.ini` | Sets the initial resolution, layout, HUD width and display mode list. Defaults to native resolution with the game and HUD at full width. |
+| `Runtime/HyperBowl.ini` | Sets the initial resolution, layout, HUD width, display mode list and per-texture clamp rules. Defaults to native resolution with the game and HUD at full width. |
 | `Runtime/dgVoodoo.conf` | Configures the graphics wrapper. The builder takes `DDraw.dll` and `D3DImm.dll` from the supplied dgVoodoo ZIP. |

@@ -8,9 +8,13 @@ r"""Extend the sky in Pins of Rome. Close HyperBowl before editing level4.dat.
 Arguments in order: width (3x), disc radius (2.5x), skybox height (1.5x),
 cloud coverage (1.5x, range 1 to 3). The clouds retain their original scale.
 Extra coverage reflects the texture upwards from each layer's upper edge.
-The disc expands at its outer edge.
+The original sun and gradient stay fixed. The disc extension continues
+the colour of the original rim.
 """
-import sys, struct, pathlib, base64, zlib, math
+import sys, struct, pathlib, base64, zlib, math, tempfile
+
+if not 2 <= len(sys.argv) <= 6:
+    sys.exit(__doc__)
 f = pathlib.Path(sys.argv[1]) / "level4.dat"
 
 # Exact original mesh bytes from the supplied clean DAT, compressed for readability.
@@ -134,6 +138,35 @@ def mesh_bounds(data, name):
     return start, end, (nv, nuv, nn, nf, size)
 
 
+# In this Plus mesh the material block contains the sky ramp and sun.
+# The bounding box and radius immediately follow that block.
+def disc_bounds(data, end):
+    pos = end + 22612
+    if (pos + 28 > len(data) or data[pos-16:pos] != bytes.fromhex(
+            "000000c9c9c9c10000803f0000803f00")):
+        sys.exit("Unexpected Rome disc material block. Nothing changed.")
+    return pos
+
+def bounds(points):
+    box = [fn(axis) for fn in (min, max) for axis in zip(*points)]
+    return struct.pack("<7f", *box, max(math.hypot(*pt) for pt in points))
+
+def save(data):
+    if data == f.read_bytes():
+        return
+    with tempfile.NamedTemporaryFile(dir=f.parent, delete=False) as tmp:
+        path = pathlib.Path(tmp.name)
+        try:
+            tmp.write(data)
+        except BaseException:
+            tmp.close()
+            path.unlink()
+            raise
+    try:
+        path.replace(f)
+    finally:
+        path.unlink(missing_ok=True)
+
 def restore_meshes(data):
     # Restore only the mesh records owned by this patch, not the entire DAT.
     # The following bytes identify the unchanged record boundary.
@@ -146,13 +179,20 @@ def restore_meshes(data):
         valid = counts == (ov, ou, on, of, os)
         if not valid or data[end:end + len(boundary)] != boundary:
             sys.exit(f"{name}: incompatible mesh. Nothing changed.")
+        if name == "polyhedron-490":
+            pos = disc_bounds(data, end)
+            stock = bounds(list(struct.iter_unpack("<3f", original[12:12+12*ov])))
+            current = bounds(list(struct.iter_unpack("<3f", data[start+12:start+12+12*ov])))
+            if data[pos:pos+28] not in (stock, current):
+                sys.exit("Unexpected sky disc bounds. Nothing changed.")
+            data[pos:pos+28] = stock
         data[start:end] = original
     return data
 
 d = bytearray(f.read_bytes())
 restore_meshes(d)
 if len(sys.argv) > 2 and sys.argv[2].lower() in ("original", "restore"):
-    f.write_bytes(d)
+    save(d)
     print("Original sky meshes restored.")
     sys.exit(0)
 
@@ -248,55 +288,46 @@ for name, half in ((b"polyhedron-500", 1169), (b"polyhedron-504", 1724), (b"poly
             u += (0.12 if name == b"polyhedron-500" else -0.12) * max(0, y-top)
         struct.pack_into("<2f", d, pos, u, v)
 
-# Sky disc (polyhedron-490): enlarge the round gradient but leave the sun at its centre alone.
-tag = struct.pack("<I", 14) + b"polyhedron-490\0"
-if d.count(tag) != 1:
-    sys.exit("polyhedron-490 not found exactly once. Nothing changed.")
-o = d.index(tag) + len(tag)
-nv, nuv, nn = struct.unpack_from("<III", d, o)
-V = o + 12
-p = V + 12 * nv + 8 * nuv + 12 * nn
-nf = struct.unpack_from("<I", d, p)[0]
-p += 8
-faces = []
-for _ in range(nf):
-    n = d[p + 6]
-    faces.append((p, bytes(d[p + 12:p + 16]), [struct.unpack_from("<H", d, p + 16 + 12 * i)[0] for i in range(n)]))
-    p += 16 + 12 * n
-mats = [m for _, m, _ in faces]
-sky = max(set(mats), key=mats.count)
-sun = {i for _, m, ix in faces if m != sky for i in ix}
-if nv != 108 or not sun or len(sun) > 30:
-    sys.exit("polyhedron-490 is not the expected mesh. Nothing changed.")
-pts = [list(struct.unpack_from("<3f", d, V + 12 * i)) for i in range(nv)]
-cx = sum(pts[i][0] for i in sun) / len(sun)
-cy = sum(pts[i][1] for i in sun) / len(sun)
-# The last two rings occupy the same rim. Keep the inner gradient at
-# its native radius and extend only the outer colour band.
+# The original disc has four visible gradient bands and a nearly
+# zero-width skirt. Only the skirt becomes wider. Its 18 spare vertices
+# run in the opposite order to the original rim.
 if DISC != 1:
-    if sun != set(range(18)) or any(math.dist(pts[i], pts[179-i]) > .001 for i in range(72,90)):
-        sys.exit("Unexpected sky disc rings. Nothing changed.")
+    o, end, counts = mesh_bounds(d, "polyhedron-490")
+    if counts != (108, 120, 174, 91, 5992):
+        sys.exit("Unexpected sky disc. Nothing changed.")
+    V = o + 12
+    F = end - 5992
+    points = list(struct.iter_unpack("<3f", d[V:V+108*12]))
+    centre = [sum(axis)/18 for axis in zip(*points[:18])]
     for i in range(72, 90):
-        x, y, z = pts[i]
-        point = (cx + (x-cx)*DISC, cy + (y-cy)*DISC, z)
-        for vertex in (i, 179-i):
-            pts[vertex] = point
-            struct.pack_into("<3f", d, V + 12*vertex, *point)
-    for at, material, indices in faces:
-        if material != sky or not any(i >= 72 for i in indices):
-            continue
-        # Only the outer band changes slope. Preserve the face orientation.
-        a, b, c = struct.unpack_from("<3h", d, at)
-        if min(indices) < 72:
-            x, y, z = (pts[i] for i in indices[:3])
-            u = [r-l for l, r in zip(x, y)]
-            w = [r-l for l, r in zip(x, z)]
-            normal = [u[j-2]*w[j-1] - u[j-1]*w[j-2] for j in range(3)]
-            length = math.copysign(math.hypot(*normal), normal[2]*c)
-            a, b, c = (round(32767*t/length) for t in normal)
-            struct.pack_into("<3h", d, at, a, b, c)
-        dist = sum(sum(t*n for t,n in zip(pts[i], (a,b,c))) for i in indices)/(32767*len(indices))
-        struct.pack_into("<f", d, at+8, dist)
+        outer = 179 - i
+        if math.dist(points[i], points[outer]) > 0.001:
+            sys.exit("Unexpected sky disc rim. Nothing changed.")
+        # Extend in the plane of the slightly tilted disc.
+        xyz = [a + (b-a)*DISC for a,b in zip(centre, points[i])]
+        at = V + 12*outer
+        struct.pack_into("<3f", d, at, *xyz)
+        points[outer] = struct.unpack_from("<3f", d, at)
+        if points[outer] == points[i]:
+            sys.exit("Disc extension below mesh precision. Nothing changed.")
 
-f.write_bytes(d)
+    # Faces 18..35 supply the exact edge UVs, colours and normals.
+    # Continue each edge radially at constant V. Reuse the same UV index
+    # on both ends of each spoke so there is no new gradient or wrap.
+    for sector in range(18):
+        target = F + sector*64
+        source = target + 18*64
+        left = d[source+52:source+64]
+        right = d[source+40:source+52]
+        face = bytearray(d[source:source+16] + left + right + right + left)
+        for corner in (2, 3):
+            at = 16 + 12*corner
+            i, = struct.unpack_from("<H", face, at)
+            struct.pack_into("<H", face, at, 179-i)
+        d[target:target+64] = face
+
+    pos = disc_bounds(d, end)
+    d[pos:pos+28] = bounds(points)
+
+save(d)
 print(f"Rome sky set to {k:g}x width, {DISC:g}x disc, {height:g}x height, {cloud:g}x cloud coverage.")

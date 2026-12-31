@@ -1,22 +1,59 @@
 #pragma once
 #include <cstdint>
+#include <charconv>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <vector>
 #include <unordered_map>
 
 // Sampler overrides for the original artwork with visible seams.
-// The linker enables these callbacks in builds with TextureClamp.flag.
+// Enabled by the settings linker during the executable patch.
 namespace textureClamp {
-    enum Axis { None, U, V };
-    struct Artwork { unsigned width; uint32_t fingerprint; Axis axis; const char* label; };
-    // Base-level RGBA fingerprints from the known GutterEdge textures. All
-    // are 128 texels high. Include every frame of the original Rome fire.
-    constexpr Artwork artwork[]={
-        {64,0xa1ac8ce0,U,"SF street light"},
-        {128,0x587774ec,V,"Rome centre statue"},
-        {32,0x54a126ac,V,"High Seas lighthouse"},
-        {128,0xce6ec4e2,V,"Rome fire frame 1"}, {128,0x73005469,V,"Rome fire frame 2"},
-        {128,0x3d653b90,V,"Rome fire frame 3"}, {128,0x88f581e8,V,"Rome fire frame 4"},
-        {128,0xf7589a18,V,"Rome fire frame 5"}, {128,0xb41679b8,V,"Rome fire frame 6"},
+    enum Axis { None, U, V, UV };
+    struct Artwork {
+        unsigned width,height;
+        uint32_t fingerprint;
+        Axis axis;
+        std::string label;
+        mutable bool logged=false;
     };
+    static std::vector<Artwork> artwork;
+
+    // Called once before texture creation. Registered surfaces keep pointers
+    // into this table for the rest of the process, including display resets.
+    void load(const std::filesystem::path& path){
+        std::ifstream ini(path);
+        std::string line;
+        bool active=false;
+        while(std::getline(ini,line)){
+            auto first=line.find_first_not_of(" \t");
+            if(first==std::string::npos||line[first]==';'||line[first]=='#')continue;
+            if(line[first]=='['){
+                active=line.compare(first,15,"[TextureClamps]")==0;
+                continue;
+            }
+            auto eq=line.find('=');
+            if(!active||eq==std::string::npos||eq==first)continue;
+            std::istringstream fields(line.substr(eq+1));
+            unsigned width,height;
+            char separator;
+            std::string hash,axis,extra;
+            if(!(fields>>width>>separator>>height>>hash>>axis)||
+               (separator!='x'&&separator!='X')||!width||!height||
+               width>4096||height>4096||hash.size()!=8||
+               (fields>>extra && extra[0]!=';'))continue;
+            uint32_t fingerprint;
+            auto end=hash.data()+hash.size();
+            auto parsed=std::from_chars(hash.data(),end,fingerprint,16);
+            if(parsed.ec!=std::errc{}||parsed.ptr!=end)continue;
+            Axis clamp=axis=="U"?U:axis=="V"?V:axis=="UV"?UV:None;
+            if(clamp==None)continue;
+            auto last=line.find_last_not_of(" \t",eq-1);
+            artwork.push_back({width,height,fingerprint,clamp,line.substr(first,last-first+1)});
+        }
+    }
+
     struct CreateArgs {
         const uint8_t* pixels;
         unsigned width,height;
@@ -37,8 +74,8 @@ namespace textureClamp {
             // Write both axes explicitly. The wrapper caches ADDRESS
             // separately, so an unchanged combined value can leave an
             // earlier single-axis override active.
-            const DWORD u=clamp==U?D3DTADDRESS_CLAMP:mode;
-            const DWORD v=clamp==V?D3DTADDRESS_CLAMP:mode;
+            const DWORD u=(clamp&U)?D3DTADDRESS_CLAMP:mode;
+            const DWORD v=(clamp&V)?D3DTADDRESS_CLAMP:mode;
             if(FAILED(next->SetTextureStageState(0,D3DTSS_ADDRESSU,u))||
                FAILED(next->SetTextureStageState(0,D3DTSS_ADDRESSV,v)))return false;
             device=next;
@@ -52,14 +89,18 @@ namespace textureClamp {
     static std::mutex lock;
     static std::unordered_map<IDirectDrawSurface7*,const Artwork*> registered;
     static Sampler sampler;
-    static unsigned logged=0;
+
 
     const Artwork* identify(const CreateArgs& args){
-        if(!args.pixels||args.height!=128||(args.width!=32&&args.width!=64&&args.width!=128))return nullptr;
+        if(!args.pixels)return nullptr;
+        auto sameSize=[&](const Artwork& entry){
+            return entry.width==args.width&&entry.height==args.height;
+        };
+        if(std::none_of(artwork.begin(),artwork.end(),sameSize))return nullptr;
         uint32_t fingerprint=2166136261u;
         for(unsigned i=0;i<args.width*args.height*4;++i)fingerprint=(fingerprint^args.pixels[i])*16777619u;
         for(const auto& entry:artwork)
-            if(entry.width==args.width&&entry.fingerprint==fingerprint)return &entry;
+            if(sameSize(entry)&&entry.fingerprint==fingerprint)return &entry;
         return nullptr;
     }
 
@@ -91,9 +132,9 @@ namespace textureClamp {
         if(engineMode!=requested)sampler.valid=false;
         if(sampler.apply(device,requested,match?match->axis:None)){
             engineMode=requested;
-            if(match){
-                unsigned bit=1u<<(match-artwork);
-                if(!(logged&bit)){log(match->label,match->axis);logged|=bit;}
+            if(match&&!match->logged){
+                log(match->label.c_str(),match->axis);
+                match->logged=true;
             }
         }
     }
