@@ -6,7 +6,7 @@ Start with **Build.cmd** or run `py builder_gui.py` for the graphical builder. B
 
 | Name | Contribution | Links |
 | --- | --- | --- |
-| Lucas C | For starting the preservation of the Arcade Edition. | [Website](https://lucasc.me/post/hyperbowl-arcade-edition-windows-11-patch) |
+| Lucas C | For starting the preservation of the Arcade Edition & their Plus! Patch. | [Website](https://lucasc.me/post/hyperbowl-arcade-edition-windows-11-patch) |
 | Raymond F | For unpacking the EXE and removing the broken DRM. | [GitHub](https://github.com/Raymonf/HyperBowl-unpacked) |
 | Dege | For creating dgVoodoo2, helping the game look and run better on modern Windows systems and resolutions. | [Website](https://dege.fw.hu/) / [GitHub](https://github.com/dege-diosg/dgVoodoo2) |
 | Technicat | For helping keep the game alive on modern platforms and mobile devices with their licensed Unity port. | [itch.io](https://technicat.itch.io/hyperbowl) |
