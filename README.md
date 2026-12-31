@@ -2,11 +2,11 @@
 
 Start with **Build.cmd** or run `py builder_gui.py` for the graphical builder. Build into a new folder so the game, settings DLL, configuration and banner mesh stay together.
 
-Special Mentions:
-Lucas C for Starting off with preserving the Arcade Edition - https://lucasc.me/post/hyperbowl-arcade-edition-windows-11-patch
-Raymond F for unpacking the EXE removing the broken DRM p https://github.com/Raymonf/HyperBowl-unpacked
-Dege for creating DGVoodoo2 which helps making the game look & work better for modern Windows & resolutions - dege.fw.hu / https://github.com/dege-diosg/dgVoodoo2
-Technicat for trying to keep the game alive on modern platforms & mobile devices with their licenced Unity Port - https://technicat.itch.io/hyperbowl
+### Special Mentions
+| Lucas C | for Starting off with preserving the Arcade Edition | https://lucasc.me/post/hyperbowl-arcade-edition-windows-11-patch |
+| Raymond F | for unpacking the EXE removing the broken DRM | https://github.com/Raymonf/HyperBowl-unpacked |
+| Dege | for creating DGVoodoo2 which helps making the game look & work better for modern Windows & resolutions | dege.fw.hu / https://github.com/dege-diosg/dgVoodoo2 |
+| Technicat | for trying to keep the game alive on modern platforms & mobile devices with their licenced Unity Port | https://technicat.itch.io/hyperbowl |
 
 ## Fixes and enhancements
 
