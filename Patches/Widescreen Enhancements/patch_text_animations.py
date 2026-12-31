@@ -1,8 +1,12 @@
-r"""Extend the off-screen travel of BOWL, STRIKE and SPARE once for all layouts.
-  py patch_text_animations.py "C:\path\to\Data"
-  py patch_text_animations.py "C:\path\to\Data" original
+r"""Extend the vertical travel of BOWL, STRIKE and SPARE.
+  py patch_text_animations.py "C:\path\to\Data"           (standard, 90 keys)
+  py patch_text_animations.py "C:\path\to\Data" 5         (tall, 95 keys)
+  py patch_text_animations.py "C:\path\to\Data" original  (restore game data)
 
-Only vertical translations change. No display configuration is required.
+The optional five opening keys let the S descend at its normal speed
+while the other letters wait off screen. The whole word lands five keys
+later. The bounce, pause, spin and exit retain their full durations.
+The matching executable size field follows archive resizing.
 """
 import re, sys, struct, pathlib, base64, zlib, hashlib, tempfile
 
@@ -10,12 +14,13 @@ if len(sys.argv) not in (2, 3):
     sys.exit(__doc__)
 f = pathlib.Path(sys.argv[1]) / "common.dat"
 mode = sys.argv[2].lower() if len(sys.argv) == 3 else "apply"
-if mode not in ("apply", "auto", "tall", "original"):
+if mode not in ("apply", "5", "original"):
     sys.exit(__doc__)
 
 # Each letter has its own track of 52-byte keys following its mesh.
-# Only heights (bytes 40 to 43 of a key) end up changed. The digests confirm the
-# tracks are where expected, and the embedded data is enough to restore them.
+# Height is at byte 40. Validate the original tracks separately from the lead-in.
+LEAD = 5
+original_size = f.stat().st_size
 
 # BOWL: four letters, 120 keys each. Whole keys are embedded.
 BOWL_DIGEST = "d86ee855e6ed9a431efc2d5e903aaacd58b290b9e46c4d88c3490dbb4ca36275"
@@ -60,7 +65,7 @@ BOWL_ORIGINAL = zlib.decompress(base64.b85decode(
     r'b;KwvR`Gpl@_q26$4WC)-MsLOA|Ejdva%}krqxL4GZQLaBe&)0Ym3o7RK@qD$&A??8|e%E^QY(6GIKP|6`R$c&BSJq'
     r'jt@2m)3{mj+56a}q<Q{@>rBT+L&yCuw88WK`43@0kEj'))
 
-# STRIKE (6 letters) and SPARE (5 letters), 90 keys each. Heights are embedded.
+# STRIKE and SPARE store 90 original heights per letter. The lead-in is optional.
 WORD_DIGEST = "3d1d0e9dc584c11388b6be894743653c578cb8e8fc86365ec48eef22b13fe1b5"
 WORD_ORIGINAL = zlib.decompress(base64.b85decode(
     r'c-rmNYgEj69LI4LwcVS^%+$<(nrh?_XV*cUotgjt_npJhv8=P*>>^UTqg~4&5^<!kVdZX0t2;w7DWn|ppWnBvB9}e6'
@@ -97,8 +102,8 @@ WORD_LETTERS = (
     (1082, 76, 8631),
     (1084, 156, 17531),
     (1086, 128, 14711),
-    (1088, 212, 23188),
-    (1097, 216, 22928),
+    (1088, 212, 23188),  # STRIKE S
+    (1097, 216, 22928),  # SPARE S
     (1099, 216, 23241),
     (1101, 140, 15660),
     (1103, 212, 22548),
@@ -110,6 +115,28 @@ for match in re.finditer(rb"polyhedron-([0-9]{3,4})\x00", d):
     if match.start() >= 4 and struct.unpack_from("<I", d, match.start()-4)[0] == len(match[0])-1:
         locations.setdefault(int(match[1]), []).append(match.end())
 
+# Each word and all its letters share the same playback range.
+word_starts = {}
+def word_track(start):
+    count = struct.unpack_from("<I", d, start-4)[0]
+    end = start + count*52
+    if (count not in (90, 90+LEAD) or end+33 > len(d)
+            or struct.unpack_from("<I", d, end)[0] != count
+            or struct.unpack_from("<I", d, end+29)[0] != count-1):
+        sys.exit("Unexpected text animation range. Nothing changed.")
+    body = end - 90*52
+    word_starts[body] = start
+    return body
+
+for name in (b"strike_text", b"spare_text"):
+    tag = struct.pack("<I",len(name)) + name + b"\0"
+    if d.count(tag) != 1:
+        sys.exit("Expected one " + name.decode() + " group. Nothing changed.")
+    group = word_track(d.index(tag) + len(tag) + 279)
+    identity = struct.pack("<12fI", 1,0,0, 0,1,0, 0,0,1, 0,0,0, 1)
+    if d[group:group+90*52] != identity*90:
+        sys.exit("Unexpected text group motion. Nothing changed.")
+
 def locate(letters, keys):
     meshes, tracks = [], []
     for number, vertices, distance in letters:
@@ -118,9 +145,11 @@ def locate(letters, keys):
             sys.exit(f"Expected one polyhedron-{number}. Nothing changed.")
         mesh = hits[0]
         track = mesh + distance
+        if letters is WORD_LETTERS:
+            track = word_track(track)
         if (track + 52*keys > len(d)
                 or struct.unpack_from("<I", d, mesh)[0] != vertices
-                or struct.unpack_from("<I", d, track-4)[0] != keys):
+                or (keys == 120 and struct.unpack_from("<I", d, track-4)[0] != keys)):
             sys.exit(f"Invalid letter record {number}. Nothing changed.")
         meshes.append(mesh)
         tracks.append(track)
@@ -142,7 +171,7 @@ def write_heights(o, heights):
 check(BOWL_TRACKS, 120, BOWL_DIGEST, "BOWL")
 check(WORD_TRACKS, 90, WORD_DIGEST, "STRIKE/SPARE")
 
-# The first 35 keys have no rotation. Test the nearest edge of each
+# The first 35 original keys have no rotation. Test the nearest edge of each
 # letter against the 70 degree vertical field, including mesh depth.
 # At exit use the full XY radius to cover every angle of the spinning text.
 
@@ -182,13 +211,57 @@ for n, o in enumerate(BOWL_TRACKS):
     adjust(o, BOWL_MESHES[n], y, True)
     write_heights(o, y)
 
+approaches = {}
 for n, o in enumerate(WORD_TRACKS):
     y = list(struct.unpack_from("<90f", WORD_ORIGINAL, 360*n))
-    adjust(o, WORD_MESHES[n], y, False)
+    if WORD_LETTERS[n][0] in (1088, 1097):
+        step = y[0] - y[1]
+        approaches[o] = [y[0] + i*step for i in range(LEAD, 0, -1)]
+        if mode != "5":
+            adjust(o, WORD_MESHES[n], y, False)
+    else:
+        adjust(o, WORD_MESHES[n], y, False)
+        approaches[o] = [0.90 if y[0] > 0 else -0.90] * LEAD
     write_heights(o, y)
 
-if d != f.read_bytes():
-    with tempfile.NamedTemporaryFile(dir=f.parent, delete=False) as tmp:
-        tmp.write(d)
-    pathlib.Path(tmp.name).replace(f)
-print("Text animations restored." if mode == "original" else "Text animations applied for all layouts.")
+# Work backwards so resizing a track cannot move any pending offsets.
+count = 90 + LEAD if mode == "5" else 90
+for body, start in sorted(word_starts.items(), reverse=True):
+    prefix = d[body:body+52] * LEAD
+    for i, height in enumerate(approaches.get(body, ())):
+        struct.pack_into("<f", prefix, i*52+40, height)
+    if start != body and d[start:body] != prefix:
+        sys.exit("Unexpected text lead-in. Nothing changed.")
+    end = body + 90*52
+    struct.pack_into("<I", d, start-4, count)
+    struct.pack_into("<I", d, end, count)
+    struct.pack_into("<I", d, end+29, count-1)
+    d[start:body] = prefix if count > 90 else b""
+
+def replace(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        tmp.write(data)
+    pathlib.Path(tmp.name).replace(path)
+
+exe = f.parent.parent / "Hyperbowl.exe"
+if len(d) != original_size and exe.is_file():
+    image = bytearray(exe.read_bytes())
+    offset = 0x14af9
+    if (image[offset-3:offset] != bytes.fromhex("6a0168")
+            or image[offset+4:offset+8] != bytes.fromhex("6a015368")
+            or image[offset:offset+4] != struct.pack("<I", original_size)):
+        sys.exit("Executable does not match common.dat. Nothing changed.")
+    struct.pack_into("<I", image, offset, len(d))
+    replace(exe, image)
+    try:
+        replace(f, d)
+    except OSError:
+        struct.pack_into("<I", image, offset, original_size)
+        replace(exe, image)
+        raise
+elif d != f.read_bytes():
+    replace(f, d)
+if mode == "original":
+    print("Text animations restored.")
+else:
+    print(f"Text animations applied. STRIKE and SPARE use {count} keys ({mode}).")
