@@ -3,11 +3,13 @@
 Start with **Build.cmd** or run `py builder_gui.py` for the graphical builder. Build into a new folder so the game, settings DLL, configuration and banner mesh stay together.
 
 ### Special Mentions
-| Lucas C | for Starting off with preserving the Arcade Edition | https://lucasc.me/post/hyperbowl-arcade-edition-windows-11-patch |
-| Raymond F | for unpacking the EXE removing the broken DRM | https://github.com/Raymonf/HyperBowl-unpacked |
-| Dege | for creating DGVoodoo2 which helps making the game look & work better for modern Windows & resolutions | dege.fw.hu / https://github.com/dege-diosg/dgVoodoo2 |
-| Technicat | for trying to keep the game alive on modern platforms & mobile devices with their licenced Unity Port | https://technicat.itch.io/hyperbowl |
 
+| Name | Contribution | Links |
+| --- | --- | --- |
+| Lucas C | For starting the preservation of the Arcade Edition. | [Website](https://lucasc.me/post/hyperbowl-arcade-edition-windows-11-patch) |
+| Raymond F | For unpacking the EXE and removing the broken DRM. | [GitHub](https://github.com/Raymonf/HyperBowl-unpacked) |
+| Dege | For creating dgVoodoo2, helping the game look and run better on modern Windows systems and resolutions. | [Website](https://dege.fw.hu/) / [GitHub](https://github.com/dege-diosg/dgVoodoo2) |
+| Technicat | For helping keep the game alive on modern platforms and mobile devices with their licensed Unity port. | [itch.io](https://technicat.itch.io/hyperbowl) |
 ## Fixes and enhancements
 
 TLDR: Imports all lanes from the Arcade Edition into the Plus Edition, retaining the interactive lane selection screen. Various fixes & enhancements are applied to fix original bugs & to make the game work/look better on modern displays.
