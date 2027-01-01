@@ -70,6 +70,7 @@ Other display fixes include the following.
 - **Loading screen** preserves the artwork's proportions and keeps the lane preview aligned with its cutout.
 - **Player banner** hides the unused portrait, finishes the exposed left end of the banner and adjusts the name position when the HUD moves inwards.
 - **Fitted borders** cover a thin gap along the top of the 3D view without stretching the side panels.
+- **Pause menu** releases the pointer in all three display modes. Hover to select and click to activate. Click the left or right half of a settings row to cycle values, then click the Apply or Back prompt. Middle-click applies settings and right-click goes back. Click Graphics Options directly to open it.
 - **Borderless and Windowed** release the mouse when you pause or switch applications and stay visible on focus loss. Mouse confinement resumes during active play. Exclusive fullscreen minimises on focus loss.
 - **Title screen** restores the transition sound when you click to start and keeps the opening animation when returning from demo playback.
 

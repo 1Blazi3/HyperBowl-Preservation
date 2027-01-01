@@ -105,14 +105,14 @@ namespace quality {
         bool saveDisplay(const std::filesystem::path& path,bool changeWindow,bool windowed,
                          const char* adapter,const char* output,int borderless=-1){
             if(!load(path)||(changeWindow&&!hasWindowMode())||(output&&!hasOutput()))return false;
-            const bool freePointer=windowed||(borderless<0?fake:borderless!=0);
+            // The frame callback confines the mouse only during active gameplay.
             const auto value=windowed?"false":"true";
             struct Change { Span span; const char* value; };
             if(borderless>=0&&!attr.found)return false;
             Change changes[]={{attr,borderless<0?nullptr:(borderless?"fake":"")},{fullscreenValue,changeWindow?value:nullptr},
                               {appControlledValue,changeWindow?value:nullptr},
-                              {captureValue,changeWindow?(freePointer?"false":"true"):nullptr},
-                              {freeMouseValue,changeWindow?(freePointer?"true":"false"):nullptr},
+                              {captureValue,changeWindow?"false":nullptr},
+                              {freeMouseValue,changeWindow?"true":nullptr},
                               {adapterValue,adapter},{outputValue,output}};
             std::sort(std::begin(changes),std::end(changes),[](const Change& a,const Change& b){
                 return a.span.start>b.span.start;

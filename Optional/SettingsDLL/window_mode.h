@@ -69,7 +69,7 @@ namespace windowMode {
         if((!windowActive&&!fullscreen)||!IsWindowVisible(hwnd)||IsIconic(hwnd)||
            paused||GetForegroundWindow()!=hwnd){
             releaseCursor();
-            if((windowActive||borderless)&&IsWindowVisible(hwnd)&&!IsIconic(hwnd))showReleasedPointer(hwnd);
+            if((windowActive||borderless||minimizeFullscreen)&&IsWindowVisible(hwnd)&&!IsIconic(hwnd))showReleasedPointer(hwnd);
             else restorePointer();
             return;
         }
@@ -210,6 +210,7 @@ namespace windowMode {
         }
         const HWND hwnd=desktopWindow();
         if(!hwnd){
+            if(minimizeFullscreen&&releasedPointer&&message==WM_SETCURSOR){ensureArrowVisible();return 1;}
             if(message==WM_KILLFOCUS||message==WM_DESTROY||(message==WM_ACTIVATEAPP&&!param)||
                (message==WM_SIZE&&param==SIZE_MINIMIZED))releaseCursor();
             return 0;

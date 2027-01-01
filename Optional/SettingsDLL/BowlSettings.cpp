@@ -194,7 +194,7 @@ struct Menu {
     if(qualityPage)return qualityKey(k);
     if(k==VK_ESCAPE){active=false;return true;}
     if(k==VK_RETURN){
-        if(row==Quality&&qualityAvailable){
+        if(openPrompt()&&qualityAvailable){
             loadQuality();
             qualityPage=qualityAvailable;
             qualityRow=0;
@@ -234,7 +234,15 @@ struct Menu {
     }
     return true;
  }
+ struct Hit {RECT rect; int action;};
+ vector<Hit> targets;
+ int width=0,height=0,page=0,pressed=-1;
+ bool mouseNavigation=false;
+ bool openPrompt()const{return !qualityPage&&row==Quality&&!mouseNavigation;}
  void paint(HDC dc,int w,int h,int paused){
+    width=w;height=h;
+    page=active?(qualityPage?4:3):(paused<=3?1:2);
+    targets.clear();
     int cx=w/2,cy=h/2;
     int uiHeight=std::min(h,2*w);
     auto px=[=](int v){return MulDiv(v,uiHeight,720);};
@@ -261,6 +269,7 @@ struct Menu {
         const int start=full?-111:-84;
         for(int i=0;i<=count;++i){
             const int y=start+44*i;
+            targets.push_back({{-112,y-6,112,y+31},i==count?0:first+i});
             const bool selected=i==count?settingsSelected:(!settingsSelected && paused==first+i);
             text(1,y+1,24,labels[i],shadow);
             text(0,y,24,labels[i],selected?gold:muted);
@@ -273,6 +282,7 @@ struct Menu {
                               hudLimited?"16:9 max":"Full width"};
         for(int i=0;i<3;++i){
             const int y=-90+32*i;
+            targets.push_back({{-151,y-5,151,y+25},i});
             const bool selected=qualityRow==i;
             if(selected)box(-151,y+4,-148,y+24,gold);
             text(-139,y,18,labels[i],selected?gold:ice,TA_LEFT);
@@ -293,6 +303,7 @@ struct Menu {
             ++visibleIndex;
             const bool selected=i==row;
             const bool enabled=enabledRow(i);
+            if(enabled)targets.push_back({{-151,y-3,151,y+21},i});
             if(selected)box(-151,y+4,-148,y+24,gold);
             text(-139,y,17,labels[i],selected?gold:(enabled?ice:muted),TA_LEFT);
             text(145,y,17,selected&&i!=Quality?"< "+values[i]+" >":values[i],
@@ -301,7 +312,10 @@ struct Menu {
     }
     if(active){
         const bool hasDisplay=visibleRow(Display);
-        const bool opensQuality=!qualityPage&&row==Quality;
+        const int applyY=hasDisplay?125:119,backY=hasDisplay?143:139;
+        targets.push_back({{-130,applyY-2,130,backY-2},10});
+        targets.push_back({{-60,backY-2,60,backY+17},11});
+        const bool opensQuality=openPrompt();
         const bool appliesLive=qualityPage?liveQuality:liveTest;
         if(!message.empty())text(0,qualityPage?44:hasDisplay?105:windowAvailable?21:qualityAvailable?13:4,15,message,gold);
         text(0,hasDisplay?125:119,15,opensQuality?"ENTER   OPEN":appliesLive?"ENTER   APPLY":"ENTER   SAVE FOR NEXT LAUNCH",ice);
@@ -332,10 +346,101 @@ static LRESULT CALLBACK windowActivation(int code,WPARAM target,LPARAM detail){
     }
     return CallNextHookEx(nullptr,code,target,detail);
 }
+// Convert a physical client point to the same 720-unit space used by Menu::paint.
+static bool menuPoint(HWND hwnd,POINT& pt){
+    RECT bounds{};
+    if(windowMode::windowActive){
+        if(!GetClientRect(hwnd,&bounds)||!ScreenToClient(hwnd,&pt))return false;
+    }else{
+        MONITORINFO info{sizeof(info)};
+        if(!GetMonitorInfoW(MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST),&info))return false;
+        bounds=info.rcMonitor;
+    }
+    int w=bounds.right-bounds.left,h=bounds.bottom-bounds.top;
+    if(w<=0||h<=0||!menu.width||!menu.height||!PtInRect(&bounds,pt))return false;
+    int fitW=std::min(w,MulDiv(h,menu.width,menu.height));
+    int fitH=std::min(h,MulDiv(w,menu.height,menu.width));
+    int scale=std::min(fitH,2*fitW);
+    if(scale<=0)return false;
+    pt.x=MulDiv(pt.x-bounds.left-w/2,720,scale);
+    pt.y=MulDiv(pt.y-bounds.top-h/2,720,scale);
+    return true;
+}
+
+static void pauseMouse(MSG& msg){
+    const UINT event=msg.message;
+    if(event<WM_MOUSEMOVE||event>WM_MBUTTONDBLCLK)return;
+    if(!msg.hwnd||msg.hwnd!=windowMode::gameWindow())return;
+    lock_guard<recursive_mutex> lock(guard);
+    if(!menu.width||GetForegroundWindow()!=msg.hwnd)return;
+    auto* app=live::field<unsigned char*>(live::image(),0x163da4);
+    if(!app)return;
+    // Use the same pause controller getter and setter as the keyboard hook.
+    auto* controller=app+0x20;
+    const int state=reinterpret_cast<int(__thiscall*)(void*)>(live::image()+0x77c0)(controller);
+    if(state<1||state>5)return;
+    POINT pt=msg.pt;
+    const bool right=event>=WM_RBUTTONDOWN&&event<=WM_RBUTTONDBLCLK;
+    const bool middle=event>=WM_MBUTTONDOWN&&event<=WM_MBUTTONDBLCLK;
+    const bool click=event==WM_LBUTTONUP||event==WM_RBUTTONUP||event==WM_MBUTTONUP;
+    if(event!=WM_MOUSEMOVE)msg.message=WM_NULL;
+    if(event==WM_LBUTTONDBLCLK||event==WM_RBUTTONDBLCLK||event==WM_MBUTTONDBLCLK){menu.pressed=-1;return;}
+    int target=-1;
+    if(right)target=11;
+    else if(middle){
+        if(!menu.active)return;
+        target=10;
+    }else if(menuPoint(msg.hwnd,pt)){
+        for(const auto& hit:menu.targets)
+            if(PtInRect(&hit.rect,pt)){target=hit.action;break;}
+    }
+    if(menu.active){
+        menu.mouseNavigation=true;
+        // Gaps and footer buttons leave the last highlighted row selected.
+    }
+    if(event==WM_LBUTTONDOWN||event==WM_RBUTTONDOWN||event==WM_MBUTTONDOWN){
+        menu.pressed=target;
+        return;
+    }
+    if(click){
+        const int pressed=menu.pressed;
+        menu.pressed=-1;
+        if(pressed!=target)return;
+    }
+    if(target<0)return;
+    int key=VK_RETURN;
+    if(right)key=VK_ESCAPE;
+    else if(!menu.active){
+        if(menu.page!=(state<=3?1:2))return;
+        menu.settingsSelected=target==0;
+        if(target&&target!=state)
+            reinterpret_cast<void(__thiscall*)(void*,int)>(live::image()+0x7840)(controller,target);
+    }else{
+        if(menu.page!=(menu.qualityPage?4:3))return;
+        if(target==11)key=VK_ESCAPE;
+        else if(target!=10){
+            if(menu.qualityPage)menu.qualityRow=target;
+            else menu.row=target;
+            if(menu.qualityPage||target!=Menu::Quality)key=pt.x<0?VK_LEFT:VK_RIGHT;
+            else if(click)menu.mouseNavigation=false;
+        }
+    }
+    if(click){
+        msg.message=WM_KEYUP;
+        msg.wParam=key;
+        msg.lParam=0xc0000001u|(MapVirtualKeyW(key,MAPVK_VK_TO_VSC)<<16);
+    }
+}
+
 static LRESULT CALLBACK displayKeys(int code,WPARAM removed,LPARAM input){
     static bool altEnterHeld=false;
     if(code==HC_ACTION&&removed==PM_REMOVE){
         auto& msg=*reinterpret_cast<MSG*>(input);
+        if(msg.message==WM_KEYUP&&msg.hwnd==windowMode::gameWindow()){
+            lock_guard<recursive_mutex> lock(guard);
+            menu.mouseNavigation=false;
+        }
+        pauseMouse(msg);
         if(msg.hwnd==windowMode::gameWindow()&&msg.wParam==VK_RETURN){
             if(msg.message==WM_SYSKEYDOWN&&(msg.lParam&(1L<<29))){
                 if(!(msg.lParam&(1L<<30)))altEnterHeld=true;
@@ -621,9 +726,9 @@ extern "C" int __stdcall PauseSettings(IDirectDrawSurface7* surface,int key,int 
     drawBorders(surface);
  }
  unique_lock<recursive_mutex> lock(guard);
- if(!paused){menu.active=false;menu.settingsSelected=false;return 0;}
+ if(!paused){menu.width=0;menu.pressed=-1;menu.active=false;menu.settingsSelected=false;return 0;}
  if(!surface){
-    if(key==VK_RETURN&&menu.active&&menu.liveTest&&!menu.qualityPage&&menu.row!=Menu::Quality){
+    if(key==VK_RETURN&&menu.active&&menu.liveTest&&!menu.qualityPage&&!menu.openPrompt()){
 
         live::Choice target{};
         target.frame=menu.frame;
