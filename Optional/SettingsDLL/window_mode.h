@@ -4,6 +4,7 @@ namespace windowMode {
     constexpr UINT minimizeAfterFocusLoss=WM_APP+0x48;
     constexpr UINT toggleFullscreen=WM_APP+0x49;
     constexpr UINT restoreFullscreen=WM_APP+0x4a;
+    static bool borderless=false;
     static bool minimizeFullscreen=false;
     static bool fullscreenSuspended=false;
     static HWND trackedWindow=nullptr;
@@ -38,10 +39,10 @@ namespace windowMode {
         }
     }
 
-    inline void showReleasedPointer(){
+    inline void showReleasedPointer(HWND hwnd){
         releasedPointer=true;
         POINT cursor{};
-        if(GetCursorPos(&cursor)&&GetAncestor(WindowFromPoint(cursor),GA_ROOT)==trackedWindow)
+        if(GetCursorPos(&cursor)&&GetAncestor(WindowFromPoint(cursor),GA_ROOT)==hwnd)
             ensureArrowVisible();
     }
 
@@ -57,13 +58,18 @@ namespace windowMode {
         return app?live::field<HWND>(app,0x90):nullptr;
     }
 
+    // Borderless shares pointer and focus handling without using the framed window style.
+    inline HWND desktopWindow(){
+        return borderless?gameWindow():(windowActive?trackedWindow:nullptr);
+    }
+
     inline void updateCursor(bool paused){
-        const bool fullscreen=!windowActive&&minimizeFullscreen;
+        const bool fullscreen=!windowActive&&(minimizeFullscreen||borderless);
         HWND hwnd=fullscreen?gameWindow():trackedWindow;
         if((!windowActive&&!fullscreen)||!IsWindowVisible(hwnd)||IsIconic(hwnd)||
            paused||GetForegroundWindow()!=hwnd){
             releaseCursor();
-            if(windowActive&&IsWindowVisible(hwnd)&&!IsIconic(hwnd))showReleasedPointer();
+            if((windowActive||borderless)&&IsWindowVisible(hwnd)&&!IsIconic(hwnd))showReleasedPointer(hwnd);
             else restorePointer();
             return;
         }
@@ -202,7 +208,8 @@ namespace windowMode {
             }
             return 0; // Let the normal window procedure finish the operation.
         }
-        if(!windowActive||!trackedWindow){
+        const HWND hwnd=desktopWindow();
+        if(!hwnd){
             if(message==WM_KILLFOCUS||message==WM_DESTROY||(message==WM_ACTIVATEAPP&&!param)||
                (message==WM_SIZE&&param==SIZE_MINIMIZED))releaseCursor();
             return 0;
@@ -214,13 +221,14 @@ namespace windowMode {
         }
         if(message==WM_KILLFOCUS||(message==WM_ACTIVATEAPP&&!param)){
             releaseCursor();
-            showReleasedPointer();
+            showReleasedPointer(hwnd);
             return 0;
         }
-        if(message==WM_SETCURSOR&&(releasedPointer||GetForegroundWindow()!=trackedWindow)){
+        if(message==WM_SETCURSOR&&(releasedPointer||GetForegroundWindow()!=hwnd)){
             ensureArrowVisible();
             return 1;
         }
+        if(borderless)return 0;
         if(message==WM_NCHITTEST)return DefWindowProcW(trackedWindow,message,param,data);
         if(message==WM_SYSCOMMAND){
             const auto command=param&0xfff0;

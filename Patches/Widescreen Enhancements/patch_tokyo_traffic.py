@@ -1,12 +1,12 @@
-r"""Extend 34 Tokyo traffic routes while keeping the original city traffic density.
+r"""Extend Tokyo traffic routes while keeping the original city traffic density.
 
   py patch_tokyo_traffic.py "C:\path\to\Data"           (apply 2x by default)
   py patch_tokyo_traffic.py "C:\path\to\Data" 3         (apply 3x)
   py patch_tokyo_traffic.py "C:\path\to\Data" original  (restore original traffic)
 
 The patch updates v5-tokyoscene6.enc and reuses the existing vehicle models.
-  2x creates 68 animation files, hbt01a.gaf through hbt34b.gaf.
-  3x creates 102 animation files, hb301a.gaf through hb334c.gaf.
+  2x creates 68 animation files.
+  3x creates 102 animation files.
 
 Restoring removes the generated animations and restores the original traffic section.
 The original animations and level6.dat stay untouched.

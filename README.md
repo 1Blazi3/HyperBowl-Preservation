@@ -60,7 +60,7 @@ Open **Display Settings** from the pause menu. The widescreen patches target dis
 | Setting | Options |
 | --- | --- |
 | Aspect ratio and resolution | Starts at the native resolution. Choose from preset resolutions and compatible modes detected on connected displays. |
-| Window mode | Switch between windowed and fullscreen in the menu or with **Alt+Enter**. Choose which monitor to use for fullscreen and restart the game to switch monitors. |
+| Window mode | Choose Borderless (default), Fullscreen (exclusive) or Windowed. **Alt+Enter** toggles between Windowed and the last fullscreen choice. Choose which monitor to use for fullscreen and restart the game to switch monitors. |
 | Layout | **Full play area** removes the borders by default. Choose **Original frame** at 4:3 or **Fitted borders** on wider displays. |
 | HUD width | The HUD follows the edges of the play area as the resolution changes. Choose **16:9 max** under **Graphics options** to bring it closer to the centre on ultrawide displays. |
 | Graphics quality | Under **Graphics options**, select up to 8x anti-aliasing and 16x anisotropic filtering. |
@@ -70,7 +70,7 @@ Other display fixes include the following.
 - **Loading screen** preserves the artwork's proportions and keeps the lane preview aligned with its cutout.
 - **Player banner** hides the unused portrait, finishes the exposed left end of the banner and adjusts the name position when the HUD moves inwards.
 - **Fitted borders** cover a thin gap along the top of the 3D view without stretching the side panels.
-- **Window focus** releases the mouse when you minimise the game or switch to another application, then restores fullscreen when you return.
+- **Borderless and Windowed** release the mouse when you pause or switch applications and stay visible on focus loss. Mouse confinement resumes during active play. Exclusive fullscreen minimises on focus loss.
 - **Title screen** restores the transition sound when you click to start and keeps the opening animation when returning from demo playback.
 
 ### Transparent texture edges
@@ -119,7 +119,7 @@ For a scripted run of the graphical builder, pass `--build` followed by the same
 4. Press Enter for a new `HyperBowl` folder beside the builder or enter a different new folder. Pick a location outside either source game. The builder will leave an existing output folder alone.
 5. Run **Hyperbowl.exe** in the finished folder. Copy the whole folder to move it. Python is needed only for building or adjusting patches.
 
-A default build contains 277 files. The six files at the top level are the game EXE, BowlSettings.dll, DDraw.dll, D3DImm.dll, HyperBowl.ini and dgVoodoo.conf. Data contains 203 base files and 68 additional Tokyo traffic animations. First launch uses the native resolution. The settings DLL handles later display changes.
+A default build contains 277 files. The six files at the top level are the game EXE, BowlSettings.dll, DDraw.dll, D3DImm.dll, HyperBowl.ini and dgVoodoo.conf. Data contains 203 base files and 68 additional Tokyo traffic animations. First launch uses the native resolution in borderless fullscreen. The settings DLL handles later display changes.
 
 ## Choose one source per edition
 

@@ -36,6 +36,7 @@ struct Menu {
  unsigned frame=0; bool active=false,settingsSelected=false,liveTest=false;
  string message,stored;
  bool qualityAvailable=false,qualityPage=false,liveQuality=false,qualitySaved=false;
+ bool fake=false,savedFake=false;
  bool windowAvailable=false,windowed=false,savedWindowed=false;
  vector<displayOutputs::Output> outputs;
  int outputIndex=0,savedOutput=0;
@@ -64,6 +65,7 @@ struct Menu {
     hudLimited=live::limitHudWidth.load();
     qualityAvailable=config.load(gameDirectory()/"dgVoodoo.conf");
     windowAvailable=qualityAvailable&&config.hasWindowMode();
+    if(loadWindow)savedFake=fake=config.fake;
     if(loadWindow)savedWindowed=windowed=windowAvailable&&config.isWindowed();
     if(!qualityAvailable)return;
     savedAA=aaChoice=quality::selected(quality::aa,config.text.substr(config.aaValue.start,config.aaValue.length),-1);
@@ -160,7 +162,7 @@ struct Menu {
  }
  string value()const{return (frame==2?"Fitted ":frame?"Frame ":"")+modes[index].size;}
  void refreshDirtyMessage(){
-    message=value()!=stored||(windowAvailable&&windowed!=savedWindowed)||outputIndex!=savedOutput
+    message=value()!=stored||(windowAvailable&&(windowed!=savedWindowed||fake!=savedFake))||outputIndex!=savedOutput
         ?"Unsaved changes":"";
  }
  void save(){
@@ -205,7 +207,10 @@ struct Menu {
     }
     if(k==VK_LEFT||k==VK_RIGHT){
         int step=k==VK_LEFT?-1:1,n=(int)modes.size();
-        if(row==Window){windowed=!windowed;refreshDirtyMessage();return true;}
+        if(row==Window){const int mode=((windowed?2:fake?0:1)+3+step)%3;
+            windowed=mode==2;
+            if(!windowed)fake=mode==0;
+            refreshDirtyMessage();return true;}
         if(row==Display){
             const int count=static_cast<int>(outputs.size());
             outputIndex=(outputIndex+count+step)%count;
@@ -278,7 +283,7 @@ struct Menu {
         text(0,-132,26,"DISPLAY SETTINGS",gold);
 
         const string labels[]={"Aspect ratio","Resolution","Window mode","Fullscreen display","Layout","Graphics options"};
-        const string values[]={modes[index].group,modes[index].size,windowed?"Windowed":"Fullscreen",
+        const string values[]={modes[index].group,modes[index].size,windowed?"Windowed":fake?"Borderless":"Fullscreen",
                                outputs.empty()?"Default":outputs[outputIndex].label,
                                frame==2?"Fitted borders":frame?"Original frame":"Full play area","Open  >"};
         int visibleIndex=0;
@@ -314,12 +319,13 @@ static void trace(const char* event,int value){
 static Menu menu;
 static recursive_mutex guard;
 static bool displayShortcuts=false;
-// The renderer can minimize the framed window during deactivation.
+// The renderer can minimize a desktop window during deactivation.
 // Keep explicit minimize commands and fullscreen transitions intact.
 static LRESULT CALLBACK windowActivation(int code,WPARAM target,LPARAM detail){
-    if(code==HCBT_MINMAX&&windowMode::windowActive&&!windowMode::minimizeFullscreen&&
-       reinterpret_cast<HWND>(target)==windowMode::trackedWindow&&
-       GetForegroundWindow()!=windowMode::trackedWindow&&!windowMode::explicitMinimize){
+    const HWND hwnd=code==HCBT_MINMAX?windowMode::desktopWindow():nullptr;
+    if(hwnd&&!windowMode::minimizeFullscreen&&
+       reinterpret_cast<HWND>(target)==hwnd&&
+       GetForegroundWindow()!=hwnd&&!windowMode::explicitMinimize){
         const auto action=LOWORD(detail);
         if(action==SW_MINIMIZE||action==SW_SHOWMINIMIZED||action==SW_SHOWMINNOACTIVE)
             return 1;
@@ -358,7 +364,7 @@ struct DisplayResult {
 };
 
 static DisplayResult applyDisplay(live::Choice choice,bool changeWindow,bool windowed,
-                                  const displayOutputs::Output* output){
+                                  const displayOutputs::Output* output,int fake=-1){
     DisplayResult result{};
     const auto folder=gameDirectory();
     const auto configPath=folder/"dgVoodoo.conf";
@@ -368,7 +374,7 @@ static DisplayResult applyDisplay(live::Choice choice,bool changeWindow,bool win
         if(!original.load(configPath)||!original.hasWindowMode())
             return {"Could not read display settings"};
         quality::Config edited;
-        if(!edited.saveDisplay(configPath,true,windowed,nullptr,nullptr))
+        if(!edited.saveDisplay(configPath,true,windowed,nullptr,nullptr,fake))
             return {"Could not save display settings"};
         configEdited=true;
         if(!windowed)windowMode::releaseStyle();
@@ -389,7 +395,10 @@ static DisplayResult applyDisplay(live::Choice choice,bool changeWindow,bool win
         return result;
     }
     result.windowChanged=changeWindow;
-    if(displayShortcuts)windowMode::minimizeFullscreen=!windowed;
+    if(displayShortcuts&&changeWindow){
+        windowMode::borderless=!windowed&&(fake<0?original.fake:fake!=0);
+        windowMode::minimizeFullscreen=!windowed&&!windowMode::borderless;
+    }
     if(windowed&&result.applied)windowMode::attach();
     if(changeWindow)result.message=windowed?"Windowed mode applied":"Fullscreen mode applied";
     if(output){
@@ -474,6 +483,7 @@ static void toggleWindowMode(){
     trace(result.message,0);
     if(result.applied){
         menu.windowed=menu.savedWindowed=windowed;
+        menu.fake=menu.savedFake;
         ++liveGeneration;
     }
     if(menu.active){
@@ -581,7 +591,9 @@ extern "C" int __stdcall PauseSettings(IDirectDrawSurface7* surface,int key,int 
             firstLoading=false;
             const bool windowed=savedWindowMode();
             displayShortcuts=true;
-            windowMode::minimizeFullscreen=displayShortcuts&&!windowed;
+            quality::Config startup;
+            windowMode::borderless=displayShortcuts&&!windowed&&startup.load(gameDirectory()/"dgVoodoo.conf")&&startup.fake;
+            windowMode::minimizeFullscreen=displayShortcuts&&!windowed&&!windowMode::borderless;
             if(displayShortcuts){
                 const DWORD thread=GetWindowThreadProcessId(windowMode::gameWindow(),nullptr);
                 if(thread)SetWindowsHookExW(WH_GETMESSAGE,displayKeys,nullptr,thread);
@@ -618,12 +630,12 @@ extern "C" int __stdcall PauseSettings(IDirectDrawSurface7* surface,int key,int 
         const char* size=menu.modes[menu.index].size.c_str();
         if(sscanf_s(size,"%ux%u",&target.width,&target.height)!=2)return 1;
         const bool windowed=menu.windowed;
-        const bool changeWindow=menu.windowAvailable&&windowed!=menu.savedWindowed;
+        const bool changeWindow=menu.windowAvailable&&(windowed!=menu.savedWindowed||menu.fake!=menu.savedFake);
         const bool changeOutput=menu.outputIndex!=menu.savedOutput;
         const auto output=changeOutput?menu.outputs[menu.outputIndex]:displayOutputs::Output{};
         trace("Switch requested height",target.height);
         lock.unlock();
-        const auto result=applyDisplay(target,changeWindow,windowed,changeOutput?&output:nullptr);
+        const auto result=applyDisplay(target,changeWindow,windowed,changeOutput?&output:nullptr,changeWindow?int(menu.fake):-1);
         lock.lock();
         trace(result.message,0);
         menu.message=result.message;
@@ -631,7 +643,7 @@ extern "C" int __stdcall PauseSettings(IDirectDrawSurface7* surface,int key,int 
             ++liveGeneration;
         }
         if(result.applied||result.outputSaved||strcmp(result.message,"Resolution already active")==0){
-            if(result.windowChanged)menu.savedWindowed=windowed;
+            if(result.windowChanged){menu.savedWindowed=windowed;menu.savedFake=menu.fake;}
             if(result.outputSaved)menu.savedOutput=menu.outputIndex;
             menu.save();
             if(menu.message=="Saved for next launch")menu.message=result.message;

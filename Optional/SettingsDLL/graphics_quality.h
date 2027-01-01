@@ -25,6 +25,8 @@ namespace quality {
     struct Config {
         std::string text;
         Span aaValue,afValue,fullscreenValue,appControlledValue,captureValue,freeMouseValue;
+        Span attr;
+        bool fake=false;
         Span adapterValue,outputValue;
         bool load(const std::filesystem::path& path){
             std::ifstream in(path,std::ios::binary);
@@ -37,6 +39,7 @@ namespace quality {
             appControlledValue={};
             captureValue={};
             freeMouseValue={};
+            attr={}; fake=false;
             adapterValue={};
             outputValue={};
             for(size_t line=0;line<text.size();){
@@ -62,6 +65,13 @@ namespace quality {
                             if(key=="adapters")value=&adapterValue;
                             if(key=="fullscreenoutput")value=&outputValue;
                         }else if(section=="[generalext]"&&key=="freemouse")value=&freeMouseValue;
+                        if(section=="[generalext]"&&key=="fullscreenattributes"){
+                            const auto limit=std::min(stop,text.find_first_of(";\r",equal+1));
+                            const auto pos=std::min(limit,text.find_first_not_of(" \t",equal+1));
+                            const auto len=pos==limit?0:text.find_last_not_of(" \t",limit-1)+1-pos;
+                            attr={pos,len,true};
+                            fake=lowercase(text.substr(pos,len))=="fake";
+                        }
                         if(value){
                             const auto start=text.find_first_not_of(" \t\r",equal+1);
                             const auto finish=text.find_first_of(" \t\r;\n",start);
@@ -93,14 +103,16 @@ namespace quality {
         }
         bool hasOutput()const{return adapterValue.found&&outputValue.found;}
         bool saveDisplay(const std::filesystem::path& path,bool changeWindow,bool windowed,
-                         const char* adapter,const char* output){
+                         const char* adapter,const char* output,int borderless=-1){
             if(!load(path)||(changeWindow&&!hasWindowMode())||(output&&!hasOutput()))return false;
+            const bool freePointer=windowed||(borderless<0?fake:borderless!=0);
             const auto value=windowed?"false":"true";
             struct Change { Span span; const char* value; };
-            Change changes[]={{fullscreenValue,changeWindow?value:nullptr},
+            if(borderless>=0&&!attr.found)return false;
+            Change changes[]={{attr,borderless<0?nullptr:(borderless?"fake":"")},{fullscreenValue,changeWindow?value:nullptr},
                               {appControlledValue,changeWindow?value:nullptr},
-                              {captureValue,changeWindow?value:nullptr},
-                              {freeMouseValue,changeWindow?(windowed?"true":"false"):nullptr},
+                              {captureValue,changeWindow?(freePointer?"false":"true"):nullptr},
+                              {freeMouseValue,changeWindow?(freePointer?"true":"false"):nullptr},
                               {adapterValue,adapter},{outputValue,output}};
             std::sort(std::begin(changes),std::end(changes),[](const Change& a,const Change& b){
                 return a.span.start>b.span.start;
