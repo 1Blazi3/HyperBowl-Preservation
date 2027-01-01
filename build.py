@@ -23,7 +23,8 @@ from sources import source, digest
 WRAPPER = '8f711a0cadd8d9b74a5092c2cc2805a07c5ace9940d5acd5e2eaf8007c979b9f'
 FIXES = (
     'patch_sf_bridge_mesh.py', 'patch_sf_sky_ship_paths.py',
-    'patch_sf_truck_lighting.py', 'patch_tokyo_train.py', 'patch_high_seas_island.py', 'patch_rome_geometry.py',
+    'patch_sf_truck_lighting.py', 'patch_sf_geometry.py',
+    'patch_tokyo_train.py', 'patch_high_seas_island.py', 'patch_rome_geometry.py',
 )
 ENHANCEMENTS = (
     'patch_sf_gutter_signs.py', 'patch_sf_bridge.py', 'patch_sf_sky.py',

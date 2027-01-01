@@ -23,6 +23,7 @@ Every build applies graphics fixes followed by widescreen enhancements. See the 
 | San Francisco | Splits the bridge into three meshes so each fits within the Plus renderer's vertex limit. |
 | San Francisco | Keeps both sky ship formations moving past the bridge so they no longer stop and appear as black dots. |
 | San Francisco | Adds fill lighting to the trucks that appeared too dark on the bridge. |
+| San Francisco | Corrects mapping on crossroad texture & fixes flickering shadows on some paths/walls |
 | Tokyo | Corrects a single frame where the lead train carriage faces backwards on the bridge. |
 | High Seas | Moves the island on the right closer to the ship to prevent clipping with the clouds. |
 | Pins of Rome | Closes the grass gap, corrects fire pillars and shadows, levels paving, aligns the dip walls and softens the lighting transition at the doorway. |

@@ -27,6 +27,7 @@ The builder runs all fixes, then all enhancements, in the order below. Close the
 | patch_sf_bridge_mesh.py | Split the bridge into three meshes (fixes vertex bug introduced on transfer due to plus edition having a lower maximum transformed vertices per mesh. 1,575 compared to 1,824 ) |
 | patch_sf_sky_ship_paths.py | Extend both sky ship formations |
 | patch_sf_truck_lighting.py | 0.15 fill | Fixes the lighting on the trucks on the bridge (bug introduced on transfer) |
+| patch_sf_geometry.py | Stabilise street and building shadows, align crossroads textures and fix the first hillside backdrop |
 | patch_tokyo_train.py | Correct train rotation frame |
 | patch_high_seas_island.py | 80% distance |
 | patch_rome_geometry.py | Repair grass, pillars, shadows, paving, dip walls and doorway lighting |
@@ -80,6 +81,19 @@ py "Patches\Widescreen Enhancements\patch_tokyo_crossroads.py" "C:\Games\HyperBo
 ```
 
 ## San Francisco
+
+### Street and building geometry
+
+The geometry fix edits only `level5.dat`. It triangulates roads, kerbs, pavements and building faces to prevent flickering shadows. It also aligns the rails and road markings at all four crossroads and keeps the hillside backdrop visible at wall height on both sides of the first crossing. A faint seam can still appear at some viewing angles.
+
+Run the first command to apply the fix or the second to restore the converted geometry. The bridge, traffic and sky patches remain in place.
+
+```powershell
+py "Patches\Fixes\patch_sf_geometry.py" "C:\Games\HyperBowl\Data"
+py "Patches\Fixes\patch_sf_geometry.py" "C:\Games\HyperBowl\Data" original
+```
+
+### Bridge
 
 The widescreen bridge extension requires the three-piece bridge. To return to the single mesh, undo the extension first. Keep bridge_layout.zlib beside the mesh script. The mesh script checks the bridge before writing and refuses a restore while the extension is active.
 
