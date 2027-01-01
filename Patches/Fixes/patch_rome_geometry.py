@@ -4,7 +4,8 @@ r"""Pins of Rome geometry, paving and doorway lighting.
   py patch_rome_geometry.py "C:\path\to\Data" original
 
 Fixes the grass gap, distorted fire pillars, uneven paving and shadow
-receivers. Aligns the dip walls and blends daylight into the starting
+receivers, including the starting walls, skirting and statue ledge.
+Aligns the dip walls and blends daylight into the starting
 room. Only level4.dat changes. Stone edging keeps its original mapping.
 """
 import base64
@@ -34,7 +35,7 @@ def grass_plane(source, restore):
     # Face 62 is twisted. Its averaged normal and stored distance
     # reject the whole quad even when its near slope is visible.
     # Use the plane through corners 38, 37 and 56 for visibility.
-    base = 4331287
+    base = source.index(b"polyhedron-488\0") + 27
     check_mesh(488, base, 100)
     a, b, c = [struct.unpack_from("<3f", source, base+12*i) for i in (38, 37, 56)]
     u = [x-y for x, y in zip(c, a)]
@@ -43,7 +44,7 @@ def grass_plane(source, restore):
     normal = [x/math.hypot(*cross) for x in cross]
     distance = sum(x*y for x, y in zip(normal, a))
     plane = struct.pack("<3hBBf", *(round(x*32767) for x in normal), 4, 0, distance)
-    edit(4338279, bytes.fromhex("2de60b6ef3c30400f33da641"), plane)
+    edit(base + 6992, bytes.fromhex("2de60b6ef3c30400f33da641"), plane)
     return data
 
 
@@ -127,7 +128,13 @@ def transform(source, restore):
     # Restore its exact bytes from the original copy before splitting faces.
     if removed:
         data.extend(data[5750000-618496-removed:5750000-618496])
-    if digest(data[-30000:]) != "12208db130646d508262b10ded39b992386d125224bda9bc09ce27196bdeaf5c" or data[-30000:] != data[-648496:-618496]:
+    # The optional aqueduct consumes part of the duplicate texture tail.
+    tails = {
+        0: "12208db130646d508262b10ded39b992386d125224bda9bc09ce27196bdeaf5c",
+        41442: "88097021115cbda43350fc568b573669abadbcaabb5a9b3e402ac6be431ea167",
+    }
+    shift = data.find(b"polyhedron-488\0") - 4331260
+    if digest(data[-30000:]) != tails.get(shift) or data[-30000:] != data[-648496:-618496]:
         sys.exit("Unexpected end of level4.dat. Nothing changed.")
     data = grass_plane(bytes(data), restore)
     for group, start, end, extra, selected, stock, fixed in reversed(BLOCKS):
@@ -154,8 +161,19 @@ FANS = {25:(5,1),29:(5,0),30:(5,1),32:(6,2),34:(5,0),
         37:(5,1),39:(6,1),41:(5,0),42:(4,1),43:(5,4)}
 
 
-def room_faces(block, extra, reverse=False):
-    _, size = struct.unpack_from("<II",block)
+# Keep the plaster, cornice, skirting and statue ledge on fixed
+# diagonals as well. The two six-sided skirting panels have extra
+# points along the bottom edge, so fan from the upper corner.
+ROOM_WALLS = (set(range(47,61)) | set(range(77,95)) | set(range(97,109))
+              | set(range(111,127)) | {128,129,130,132,133,134,136}
+              | set(range(138,151)))
+FANS.update({120:(6,0),122:(6,0)})
+WALL_GROWTH = sum(FANS.get(i,(4,0))[0]-3 for i in ROOM_WALLS)
+
+
+def room_faces(block, extra, reverse=False, walls=True):
+    total, size = struct.unpack_from("<II",block)
+    selected = ROOM if not walls or (reverse and total == 202) else ROOM | ROOM_WALLS
     p, m = 8, 8+size
     faces, materials = [], []
     for j in range(151):
@@ -163,7 +181,7 @@ def room_faces(block, extra, reverse=False):
         mat = block[m:m+length]
         m += length
         materials.append(mat)
-        if j not in ROOM:
+        if j not in selected:
             end = p+16+12*block[p+6]
             faces.append(block[p:end])
             p = end
@@ -270,7 +288,7 @@ def surfaces(source, reverse):
             room = number==34 and selected
             joined = room_faces(block,extra,True) if room else join_block(block,selected,extra)
             plain = remap(joined,first,coords,old,True)
-            rebuilt = room_faces(joined,extra) if room else split_block(joined,selected,extra)
+            rebuilt = room_faces(joined,extra, walls=count!=202) if room else split_block(joined,selected,extra)
             if digest(plain)!=checksum or rebuilt!=block:
                 sys.exit("Cannot verify surface restoration.")
             data[at:at+length] = plain
@@ -498,8 +516,11 @@ def doorway(source,undo=False):
     head,uv,nu,faces,end = faces_at(data,34)
     nv,_,nn = struct.unpack_from("<III",data,head)
     new_count, extra_faces = 184, 320
+    growth = 0 if undo and len(faces)==522 else WALL_GROWTH
+    face_count = 202 + growth
+    body_size = 11680 + 40*growth
     counts = (160+new_count,244+new_count,84+new_count)
-    if (nv,nu,nn,len(faces))!=(counts+(202+extra_faces,) if undo else (160,244,84,202)):
+    if (nv,nu,nn,len(faces))!=(counts+(face_count+extra_faces,) if undo else (160,244,84,face_count)):
         sys.exit("Unexpected doorway geometry.")
     normals = uv+nu*8
     xyz,tex,dirs,body = soft_beam(data,head+12,uv,normals)
@@ -514,7 +535,7 @@ def doorway(source,undo=False):
     # references after its payload, keeping the floor's material unchanged.
     swap(end+525317,bytes.fromhex("015d040000")*3,bytes.fromhex("015d040000")*(3+extra_faces))
     swap(faces[93],BEAM,body)
-    swap(faces[0]-8,struct.pack("<II",202,11680),struct.pack("<II",202+extra_faces,11680+52*extra_faces))
+    swap(faces[0]-8,struct.pack("<II",face_count,body_size),struct.pack("<II",face_count+extra_faces,body_size+52*extra_faces))
     swap(normals+84*12,b"",dirs)
     swap(uv+244*8,b"",tex)
     swap(head+12+160*12,b"",xyz)

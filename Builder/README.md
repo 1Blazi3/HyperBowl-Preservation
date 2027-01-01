@@ -34,6 +34,8 @@ The number in each compressed map matches the **Arcade input**. Use the **Plus o
 
 Classic and Pins of Rome keep their Plus slots, 3 and 4. Tokyo keeps its Arcade slot, but its geometry still needs conversion. The builder copies Tokyo's scene, animations and textures directly from Arcade before applying the graphics patches.
 
+After converting San Francisco, the builder runs [patch_sf_geometry.py](../Patches/Fixes/patch_sf_geometry.py) on `level5.dat` to fix street and building shadows, crossroads textures and hillside visibility. It runs after the truck lighting fix and before widescreen enhancements.
+
 ## Runtime files
 
 The builder copies these three files from `Runtime` into the game folder beside `Hyperbowl.exe`.

@@ -24,12 +24,15 @@ The builder runs all fixes, then all enhancements, in the order below. Close the
 
 | Script | Default |
 | --- | --- |
+| patch_lobby_geometry.py | Correct piston textures, divider visibility, wall shadows and ceiling geometry |
+| patch_classic_geometry.py | Stabilise pillars, posts, alcove shadows and scrolling water |
 | patch_sf_bridge_mesh.py | Split the bridge into three meshes (fixes vertex bug introduced on transfer due to plus edition having a lower maximum transformed vertices per mesh. 1,575 compared to 1,824 ) |
 | patch_sf_sky_ship_paths.py | Extend both sky ship formations |
 | patch_sf_truck_lighting.py | 0.15 fill | Fixes the lighting on the trucks on the bridge (bug introduced on transfer) |
 | patch_sf_geometry.py | Stabilise street and building shadows, align crossroads textures and fix the first hillside backdrop |
-| patch_tokyo_train.py | Correct train rotation frame |
-| patch_high_seas_island.py | 80% distance |
+| patch_tokyo_train.py | Correct train rotation and carriage spacing and hide both return runs |
+| patch_tokyo_geometry.py | Stabilise bridge, tunnel and metro shadows, fix crossings and shop windows, and correct vehicle shadows on the bridge |
+| patch_high_seas_geometry.py | Stabilise wall shadows, level stair landings and set right island distance to 80% |
 | patch_rome_geometry.py | Repair grass, pillars, shadows, paving, dip walls and doorway lighting |
 
 ## Widescreen Enhancements
@@ -41,15 +44,54 @@ The builder runs all fixes, then all enhancements, in the order below. Close the
 | patch_sf_sky.py | 5.5× width, 3× height |
 | patch_tokyo_sky.py | 3.2× sky, 1.5× water, automatic strip, skyline offsets 175 and 195 |
 | patch_tokyo_crossroads.py | Extend the street fronts at all three crossings and the bridge at the last one |
-| patch_tokyo_traffic.py | 2× traffic, 68 additional animations |
+| patch_tokyo_traffic.py | 2× traffic, 68 generated animations across 34 routes |
 | patch_rome_sky.py | 3× width, 2.5× disc, 1.5× height and cloud coverage |
+| patch_rome_aqueduct.py | Adds four arches on the left and three on the right for 32:9. Both extensions curve 7 degrees per span and meet the grass at the end piers. |
 | patch_yosemite_butterflies.py | Extend crossing flights to 10 seconds with a partner 5 seconds behind |
 | patch_classic_walls.py | 2.25× reach |
+| patch_scoreboard.py | Extend post-roll scoreboard bars for displays up to 32:9 |
 | patch_ScreenTransition.py | 3× reach |
 | patch_text_animations.py | Extend vertical travel for BOWL, STRIKE and SPARE on all layouts |
 | patch_trophy_disc.py | 1.5x backdrop radius |
 
-To undo all changes, run the enhancements in reverse order followed by the fixes in reverse order. The Tokyo traffic script manages the extra animation files when switching between original, 2 and 3.
+To undo all graphics changes, reverse the enhancements and then the fixes.
+
+## Tokyo patch compatibility
+
+Apply or restore the five Tokyo patches in any order. Sky changes preserve crossing heights and lighting. Crossroads changes preserve the shop window fix. Keep `patch_tokyo_geometry.py` in `Patches/Fixes` so the crossroads script can use its window routines when needed. The train patch edits the train records independently. The Tokyo traffic script manages the extra animation files when switching between original, 2 and 3.
+
+## Classic geometry, scoreboard and Tokyo geometry
+
+Classic geometry edits `level3.dat` before the rear wall extension. The scoreboard patch edits `common.dat` and moves only the outer ends of the bars. Tokyo geometry edits `level6.dat` with or without the scenery enhancements.
+
+```cmd
+py "Patches\Fixes\patch_classic_geometry.py" "C:\Games\HyperBowl\Data"
+py "Patches\Widescreen Enhancements\patch_scoreboard.py" "C:\Games\HyperBowl\Data"
+py "Patches\Fixes\patch_tokyo_geometry.py" "C:\Games\HyperBowl\Data"
+```
+
+Append `original` to any command to restore that patch.
+
+## High Seas geometry
+
+The fix stabilises shading on the inner walls and stair sides, aligns both top steps with the upper deck and brings the right island closer to prevent cloud clipping. It edits only `level1.dat`.
+
+The optional distance is a percentage from 50 to 100. The default is 80. Use 100 to keep the island at its original distance while retaining the wall and stair fixes. Use `original` to restore all three.
+
+```powershell
+py "Patches\Fixes\patch_high_seas_geometry.py" "C:\Games\HyperBowl\Data"
+py "Patches\Fixes\patch_high_seas_geometry.py" "C:\Games\HyperBowl\Data" 60
+py "Patches\Fixes\patch_high_seas_geometry.py" "C:\Games\HyperBowl\Data" original
+```
+
+## Lobby geometry
+
+The fix edits `common.dat`. It corrects the piston bases and divider visibility, stabilises shadows on both levels of the corner walls and repairs the ceiling trim and grid. The ceiling wire clamp is configured separately in `HyperBowl.ini`.
+
+```powershell
+py "Patches\Fixes\patch_lobby_geometry.py" "C:\Games\HyperBowl\Data"
+py "Patches\Fixes\patch_lobby_geometry.py" "C:\Games\HyperBowl\Data" original
+```
 
 ## Pins of Rome geometry
 
@@ -73,7 +115,7 @@ py "Patches\Widescreen Enhancements\patch_yosemite_butterflies.py" "C:\Games\Hyp
 
 ## Tokyo crossroads
 
-The crossroads patch uses the lane's own window, brick and shopfront textures. It covers the dark walls at the first crossing, continues the shops and offices at the second and extends both sides of the last crossing along with the diagonal bridge. One background office rises above the low shops with a gap for Tokyo Tower. The patch can be applied or undone independently of the Tokyo sky, train and traffic patches.
+The crossroads patch uses the lane's own window, brick and shopfront textures. It covers the dark walls at the first crossing, continues the shops and offices at the second and extends both sides of the last crossing along with the elevated bridge. The deck turns at the shop corner and follows the wall. The same command adjusts or restores the six k_tokyo_highway_animation_a.gaf through k_tokyo_highway_animation_f.gaf files. Each vehicle keeps its 100 animation keys. Only the right straight beyond X=41 speeds up, moving the turns to roughly X=78 and X=84. The traffic patch independently generates 68 animations at 2x or 102 at 3x for the other 34 routes. One background office rises above the low shops with a gap for Tokyo Tower. The patch can be applied or undone independently of the Tokyo sky, train and traffic patches.
 
 ```powershell
 py "Patches\Widescreen Enhancements\patch_tokyo_crossroads.py" "C:\Games\HyperBowl\Data"

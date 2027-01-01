@@ -905,6 +905,31 @@ def mesh_bounds(data, name, building=False):
     return start, end, (nv, nuv, nn, nf, size)
 
 
+def preserve_crossings(data, start, original):
+    """Keep the road height and corner lighting shared with Tokyo geometry."""
+    def faces(buf, offset):
+        v,u,n = struct.unpack_from("<3I",buf,offset)
+        pos = offset+12+12*v+8*u+12*n
+        if struct.unpack_from("<I",buf,pos)[0] != 1410:
+            sys.exit("Unexpected Tokyo road layout. Nothing changed.")
+        return pos+8
+
+    target = bytearray(original)
+    height = 12+12*471+4
+    target[height:height+4] = data[start+height:start+height+4]
+    src, dst = faces(data,start), faces(target,0)
+    for row in range(660):
+        count = target[dst+6]
+        if data[src+6] != count:
+            sys.exit("Unexpected Tokyo road face. Nothing changed.")
+        if row in (207,210,214,217,224,233,242,243,252,253,341,342,343,344,659):
+            for k in range(24,16+12*count,12):
+                target[dst+k:dst+k+4] = data[src+k:src+k+4]
+        src += 16+12*count
+        dst += 16+12*count
+    return target
+
+
 def restore_meshes(data):
     # Restore only the mesh records owned by this patch, not the entire DAT.
     # The following bytes identify the unchanged record boundary.
@@ -926,6 +951,8 @@ def restore_meshes(data):
             valid = counts == (ov, ou, on, of, os)
         if not valid or data[end:end + len(boundary)] != boundary:
             sys.exit(f"{name}: incompatible mesh. Nothing changed.")
+        if name == "polyhedron-573":
+            original = preserve_crossings(data, start, original)
         data[start:end] = original
     return data
 

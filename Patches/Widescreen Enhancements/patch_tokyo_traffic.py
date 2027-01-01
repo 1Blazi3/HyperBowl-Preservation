@@ -23,6 +23,7 @@ import zlib
 FLIP = bytes(range(255, -1, -1))
 NUMBER = re.compile(r'-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?')
 ROOT = re.compile(r'(matrix\[\] <)([^>]+)(>\s*rst\[\] <)([^>]+)(>)')
+RETURN_Y = -3.0  # Keep roofs below the street and close to its underside.
 MODES = ('original', '2', '3')
 
 
@@ -115,7 +116,17 @@ def pad(core, size, before=None):
     # opposite sides of the map must never sweep across the road surface.
     for j in (0, -1):
         x, _, z = position(route[j])
-        route[j] = move(route[j], (x, -32, z))
+        route[j] = move(route[j], (x, RETURN_Y, z))
+    if position(core[0])[2] * position(core[-1])[2] < 0:
+        # Bridge routes turn at the shore. Sink at the distant city end,
+        # cross beneath the street, then follow the bridge centreline.
+        # Using the existing keys keeps both directions in phase.
+        city, inner = (0, 1) if position(route[0])[2] < 0 else (-1, -2)
+        x, _, z = position(route[inner])
+        route[inner] = move(route[inner], (x, RETURN_Y, z))
+        route[city] = move(route[city], (0, RETURN_Y, z))
+        far = -1 if city == 0 else 0
+        route[far] = move(route[far], (0, RETURN_Y, position(route[far])[2]))
     return route
 
 
@@ -175,6 +186,36 @@ def atomic(path, content):
         tmp.unlink(missing_ok=True)
 
 
+
+def install(scene,raw,text,active,wanted):
+    encoded = text.encode('latin1').translate(FLIP)
+    require(len(encoded)<65536,'Tokyo scene too large')
+    writes = []
+    for path,content in active.items():
+        require(not path.exists() or path.read_bytes()==content,'Modified generated file: '+path.name)
+    for path,content in wanted.items():
+        require(not path.exists() or path in active,'File conflict: '+path.name)
+        writes.append((path,active.get(path) if path.exists() else None,content))
+    writes.append((scene,raw,encoded))
+    writes.extend((p,active[p],None) for p in active.keys()-wanted.keys() if p.exists())
+    done = []
+    def write(path,value):
+        if value is None:
+            path.unlink(missing_ok=True)
+        else:
+            atomic(path,value)
+    try:
+        for path,old,new in writes:
+            require((path.read_bytes() if path.exists() else None)==old,'Tokyo changed during patching')
+            if old!=new:
+                write(path,new)
+                done.append((path,old))
+    except (OSError,SystemExit):
+        for path,old in reversed(done):
+            write(path,old)
+        raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('data', type=Path)
@@ -191,35 +232,22 @@ def main():
             continue
         if current == '2' and 'hbt01a' not in text:
             continue
-        old, previous = build(current, data)
-        if text.count(old) == 1:
+        current_block, current_files = build(current, data)
+        if text.count(current_block) == 1:
             break
     else:
         raise SystemExit('Unrecognised Tokyo traffic section. Nothing changed.')
-    outside = text.replace(old, '')
+    outside = text.replace(current_block, '')
     require(not re.search(r'(?im)^(?:load|clone|object|anim_load)\s+.*\b(?:[78](?:0[1-9]|[12]\d|3[0-4])|Tokyo_Car_(?:4[1-9]|[5-9]\d|10[0-8]))\b', outside),
             'Additional vehicle IDs already in use.')
+    dat = (data/'level6.dat').read_bytes()
     if target != 'original':
-        dat = (data/'level6.dat').read_bytes()
         require(len(dat)==12000000 and all(dat.count(l.split()[1].encode()+b'\0')==1
                 for l in ORIGINAL.splitlines() if l.startswith('load ')), 'Unexpected or duplicated models.')
     new, wanted = build(target, data)
-    for path, content in previous.items():
-        require(not path.exists() or path.read_bytes()==content, 'Modified generated file: '+path.name)
-    for path, content in wanted.items():
-        require(not path.exists() or (path in previous and path.read_bytes()==content), 'File conflict: '+path.name)
-    result = text.replace(old, new).encode('latin1').translate(FLIP)
+    text = text.replace(current_block,new)
+    install(scene,raw,text,current_files,wanted)
     print(f'{current} -> {target}, {34 if wanted else 0} extended routes')
-    # Install animations before switching the scene. Remove unused ones last.
-    for path, content in wanted.items():
-        if not path.exists():
-            atomic(path, content)
-    require(scene.read_bytes()==raw, 'Scene changed during patching.')
-    if result != raw:
-        atomic(scene, result)
-    for path in previous.keys()-wanted.keys():
-        path.unlink(missing_ok=True)
-    print('Done.')
 
 
 # Original ENC traffic section and checksums of the untouched input animations.

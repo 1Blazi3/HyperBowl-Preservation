@@ -20,12 +20,15 @@ Every build applies graphics fixes followed by widescreen enhancements. See the 
 
 | Lane | What changes |
 | --- | --- |
+| Classic | Stabilises the large pillars, stone posts, alcove shadows and scrolling water. |
 | San Francisco | Splits the bridge into three meshes so each fits within the Plus renderer's vertex limit. |
 | San Francisco | Keeps both sky ship formations moving past the bridge so they no longer stop and appear as black dots. |
 | San Francisco | Adds fill lighting to the trucks that appeared too dark on the bridge. |
 | San Francisco | Corrects mapping on crossroad texture & fixes flickering shadows on some paths/walls |
-| Tokyo | Corrects a single frame where the lead train carriage faces backwards on the bridge. |
-| High Seas | Moves the island on the right closer to the ship to prevent clipping with the clouds. |
+| Tokyo | Corrects the lead carriage rotation, maintains carriage spacing and hides both trains on their return runs. |
+| Tokyo | Stabilises bridge, tunnel and metro shadows, corrects crossings and shop windows, and keeps vehicle shadows on the bridge deck. |
+| High Seas | Stabilises wall and stair shadows, levels both top steps with the deck and moves the right island to 80% of its original distance to prevent cloud clipping. |
+| Lobby | Corrects piston textures, divider visibility, wall shadows, ceiling trim and grid mapping. |
 | Pins of Rome | Closes the grass gap, corrects fire pillars and shadows, levels paving, aligns the dip walls and softens the lighting transition at the doorway. |
 
 Game timing:
@@ -40,11 +43,12 @@ The clock affects gameplay as well as the countdown. Pause handling and the 50 m
 | San Francisco | Extends both ends of the bridge and the traffic routes that cross it. |
 | San Francisco | Widens and raises the sky backdrop. |
 | Tokyo | Extends the sky, haze, water, waterfront lights and skyline. |
-| Tokyo | Extends the buildings at all three crossroads, adds windows and shopfronts to blank walls and continues the bridge at the last crossing. |
-| Tokyo | Doubles the length of 34 traffic routes and adds 68 animations to maintain traffic density. |
-| Pins of Rome | Expands the sky and cloud coverage. |
+| Tokyo | Extends the buildings at all three crossroads, adds windows and shopfronts to blank walls and aligns the elevated bridge and its six vehicle routes with the shop wall at the last crossing. |
+| Tokyo | Extends 34 street and bridge routes. Traffic generates 68 animations at 2x or 102 at 3x. |
+| Pins of Rome | Expands the sky and cloud coverage and extends the aqueduct for 32:9. Both ends curve into the grass banks. |
 | Yosemite | Extends butterfly flights behind the forest backdrop. Paired butterflies keep the original crossing rhythm as they leave and re-enter the lane. |
 | Classic | Extends the rear brick walls and roof trim. |
+| Scoreboard | Extends the post-roll side bars to the screen edges up to 32:9 while keeping the panel and animation in place. |
 | Screen transitions | Triples the reach of the aperture blades and adjusts their texture coordinates to prevent flickering on the extended sections. |
 | Text animations | Extends vertical travel so BOWL, STRIKE and SPARE move fully off screen. |
 | Trophy backdrop | Enlarges the disc behind the trophy to 1.5 times its original radius. |
@@ -77,6 +81,7 @@ Some transparent textures showed a dark line where the opposite edge wrapped int
 | --- | --- | --- |
 | San Francisco | Lamp post (street light) | Left and right |
 | Tokyo | Pedestrians (`tt_person_a`, `tt_girl_front`, `tt_boy_front`) | Top and bottom |
+| Lobby | Ceiling wires | Top and bottom |
 | Pins of Rome | Central Roman statue | Top and bottom |
 | Pins of Rome | Fire animation (all six frames) | Top and bottom |
 | High Seas | Lighthouse | Top and bottom |
