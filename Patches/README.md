@@ -18,7 +18,7 @@ The builder patches the executable separately after the graphics patches. Both f
 
 ## Graphics patches
 
-The builder runs all five fixes, then all eleven enhancements, in the order below. Close the game before changing a patch. Run scripts from the extracted tools folder against the built game's Data directory. Append `original` to undo a patch or omit it to apply the default.
+The builder runs all fixes, then all enhancements, in the order below. Close the game before changing a patch. Run scripts from the extracted tools folder against the built game's Data directory. Append `original` to undo a patch or omit it to apply the default.
 
 ## Fixes
 
@@ -29,6 +29,7 @@ The builder runs all five fixes, then all eleven enhancements, in the order belo
 | patch_sf_truck_lighting.py | 0.15 fill | Fixes the lighting on the trucks on the bridge (bug introduced on transfer) |
 | patch_tokyo_train.py | Correct train rotation frame |
 | patch_high_seas_island.py | 80% distance |
+| patch_rome_geometry.py | Repair grass, pillars, shadows, paving, dip walls and doorway lighting |
 
 ## Widescreen Enhancements
 
@@ -41,12 +42,33 @@ The builder runs all five fixes, then all eleven enhancements, in the order belo
 | patch_tokyo_crossroads.py | Extend the street fronts at all three crossings and the bridge at the last one |
 | patch_tokyo_traffic.py | 2× traffic, 68 additional animations |
 | patch_rome_sky.py | 3× width, 2.5× disc, 1.5× height and cloud coverage |
+| patch_yosemite_butterflies.py | Extend crossing flights to 10 seconds with a partner 5 seconds behind |
 | patch_classic_walls.py | 2.25× reach |
 | patch_ScreenTransition.py | 3× reach |
 | patch_text_animations.py | Extend vertical travel for BOWL, STRIKE and SPARE on all layouts |
 | patch_trophy_disc.py | 1.5x backdrop radius |
 
 To undo all changes, run the enhancements in reverse order followed by the fixes in reverse order. The Tokyo traffic script manages the extra animation files when switching between original, 2 and 3.
+
+## Pins of Rome geometry
+
+The fix closes the grass gap, corrects fire pillar textures and shadows, levels uneven paving, aligns the walls at the dip and blends the doorway lighting. Both Rome patches edit `level4.dat`. Apply the geometry fix before the sky enhancement and restore them in reverse order.
+
+```powershell
+py "Patches\Fixes\patch_rome_geometry.py" "C:\Games\HyperBowl\Data"
+py "Patches\Fixes\patch_rome_geometry.py" "C:\Games\HyperBowl\Data" original
+```
+
+## Yosemite butterflies
+
+Each of the 16 crossing butterflies gets a partner in the same formation. They share a random start and fly five seconds apart. While one follows the original crossing, the other loops behind the forest backdrop and approaches diagonally. The circling butterflies keep their original paths.
+
+The patch edits `level2.dat` and `v5-forestscene3.enc`. The butterfly texture clamp is a separate setting in `HyperBowl.ini`.
+
+```powershell
+py "Patches\Widescreen Enhancements\patch_yosemite_butterflies.py" "C:\Games\HyperBowl\Data"
+py "Patches\Widescreen Enhancements\patch_yosemite_butterflies.py" "C:\Games\HyperBowl\Data" original
+```
 
 ## Tokyo crossroads
 

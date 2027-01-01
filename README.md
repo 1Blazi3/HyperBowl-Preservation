@@ -25,6 +25,7 @@ Every build applies graphics fixes followed by widescreen enhancements. See the 
 | San Francisco | Adds fill lighting to the trucks that appeared too dark on the bridge. |
 | Tokyo | Corrects a single frame where the lead train carriage faces backwards on the bridge. |
 | High Seas | Moves the island on the right closer to the ship to prevent clipping with the clouds. |
+| Pins of Rome | Closes the grass gap, corrects fire pillars and shadows, levels paving, aligns the dip walls and softens the lighting transition at the doorway. |
 
 Game timing:
 The default **Classic** clock advances 10.60 game seconds in 10 real seconds. It matches the original pace at 60 game updates per second and keeps that pace at higher update rates. For a one-to-one clock, tick **Use real-time game clock** in the builder or append `--clock realtime` to the build command. Use `--clock original` for the unmodified, update-dependent clock.
@@ -41,6 +42,7 @@ The clock affects gameplay as well as the countdown. Pause handling and the 50 m
 | Tokyo | Extends the buildings at all three crossroads, adds windows and shopfronts to blank walls and continues the bridge at the last crossing. |
 | Tokyo | Doubles the length of 34 traffic routes and adds 68 animations to maintain traffic density. |
 | Pins of Rome | Expands the sky and cloud coverage. |
+| Yosemite | Extends butterfly flights behind the forest backdrop. Paired butterflies keep the original crossing rhythm as they leave and re-enter the lane. |
 | Classic | Extends the rear brick walls and roof trim. |
 | Screen transitions | Triples the reach of the aperture blades and adjusts their texture coordinates to prevent flickering on the extended sections. |
 | Text animations | Extends vertical travel so BOWL, STRIKE and SPARE move fully off screen. |
@@ -77,6 +79,7 @@ Some transparent textures showed a dark line where the opposite edge wrapped int
 | Pins of Rome | Central Roman statue | Top and bottom |
 | Pins of Rome | Fire animation (all six frames) | Top and bottom |
 | High Seas | Lighthouse | Top and bottom |
+| Yosemite | Butterfly wings | All four edges |
 
 Edit `[TextureClamps]` at the bottom of `HyperBowl.ini` beside the game EXE. Restart the game to load changes. To change the defaults for future builds, edit `Builder/Runtime/HyperBowl.ini` instead.
 
@@ -156,7 +159,6 @@ Both interfaces run the same build code. After changing the source kit, rebuild 
 | Builder/lane_scenes.py | Adapts scene references, sound IDs and camera paths. |
 | Builder/banner.py | Prepares the mirrored end of the player banner. |
 | Builder/sounds.py | Decodes Arcade audio and adds the missing sound records and scene declarations. |
-| Optional/SettingsDLL/hud_projection.h | Shifts HUD meshes using the live projection. The stock timer is preserved. |
 | Builder/layouts/arcade_level3.zlib | High Seas conversion map. |
 | Builder/layouts/arcade_level4.zlib | San Francisco conversion map. |
 | Builder/layouts/arcade_level5.zlib | Yosemite conversion map. |
