@@ -40,4 +40,5 @@ Only use these files to work on the native extension. Run `SettingsDLL/build_men
 | profile_math.h | Computes resolution-dependent values. |
 | profile_seeds.h | Provides the reference values for profile calculations. |
 | hud_projection.h | Anchors the live HUD to the active play area and applies the optional width limit. |
+| speed_meter.h | Combines the Arcade Ball Speed panels and masks and displays the selected sensitivity during play. |
 | player_banner.h | Adjusts the banner ends and player name when the width limit is active. |

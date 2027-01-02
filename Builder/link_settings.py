@@ -162,8 +162,42 @@ def link(data,live_hud=False,loading_layout=False,window_mode=False,texture_clam
         code+=hx('c21000')
         code+=b'\x90'*(fallback-stub-len(code))+branch(fallback,0xa8b50)
         write(stub,code)
+    link_sensitivity(b)
     if window_mode: link_title_menu(b)
     return bytes(b)
+
+
+def link_sensitivity(b):
+    # Pass the simulation object to the DLL on its owning thread before each tick.
+    site, stub, tick = 0x3428, 0xa8bc0, 0xa7c0
+    def rel(src, dest):
+        return struct.pack('<i', dest-src-5)
+    if b[site:site+5] != b'\xe8'+rel(site,tick) or any(b[stub:stub+32]):
+        raise ValueError('Unexpected simulation loop')
+    code = bytes.fromhex('51 6a00 6a90 51 ff15f88f4a00 59')
+    b[site:site+5] = b'\xe8'+rel(site,stub)
+    b[stub:stub+len(code)+5] = code+b'\xe9'+rel(stub+len(code),tick)
+    scale_mouse_input(b)
+
+
+def scale_mouse_input(b):
+    # EDX is the meter position + 1. Use twelfths of speed so the Normal
+    # dot stays at 1x. Scale the vector limit too, preserving swipe direction.
+    hx = bytes.fromhex
+    original = hx('a158674c002bd0895424008b155c674c00db4424002bd089542400db442400'
+                  'def9d825d4954a00d80500954a00d95c2400')
+    if (b[0x14fe3:0x15014] != original or b[0x15040:0x15046] != hx('d81594954a00')
+            or b[0x1504d:0x15053] != hx('d83d94954a00')):
+        raise ValueError('Unexpected mouse input scaling')
+    # Store gain in [esp] and the scaled cap in the unused Y slot [esp+8].
+    code = hx('0fb69204504100 891424 db0424 d83510504100 d91424 '
+              'd80d94954a00 d95c2408 eb0f 90')
+    gains = bytes((6,8,10,12,15,18,21,24,30,36))
+    block = code + gains + struct.pack('<f',12.0)
+    assert len(block) == len(original)
+    b[0x14fe3:0x15014] = block
+    b[0x15040:0x15046] = hx('d8542408 9090')  # fcom
+    b[0x1504d:0x15053] = hx('d87c2408 9090')  # fdivr
 
 
 def link_title_menu(b):

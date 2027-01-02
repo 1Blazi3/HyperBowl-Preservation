@@ -3881,6 +3881,21 @@
   }
  ],
  "files": [
+  ["meter0-matte.bwl", "Arcade", "Data/meter0-matte.bwl", "432e5203b595564e7c6cb2d81841a4683e5c2488073ef7361f381570392fb466"],
+  ["meter0.bwl", "Arcade", "Data/meter0.bwl", "fc1b194dda19462225d117a63bde92d4d9c10b2c1e7f1adb19118cf5e2b6ffa3"],
+  ["meter1-matte.bwl", "Arcade", "Data/meter1-matte.bwl", "08ce2002321a5b35a45ae8469ad2363cc0f121bfd742c99725d8d9fbc04691b3"],
+  ["meter1.bwl", "Arcade", "Data/meter1.bwl", "831746f9893425bae867aeb12dc2d5324dd8c7d001f1d776890a4969759a9591"],
+  ["meter2.bwl", "Arcade", "Data/meter2.bwl", "1677ff61b48922fb438c1c220e2998526fdaa03fd3e5e4ec0501600311bb369c"],
+  ["meter3.bwl", "Arcade", "Data/meter3.bwl", "2e2c7e752df6eb8292b1720d0598ea37d868e526cfebb0afbc670db0e4d801f0"],
+  ["meter4.bwl", "Arcade", "Data/meter4.bwl", "1ea72fb68c4c754d401ab60864d89c623028c93c57b73b67b4358011c8dde1f4"],
+  ["meter5.bwl", "Arcade", "Data/meter5.bwl", "e06b78a7deb07a7e875b711ae68d348886ca41b3089ce5f95fe1fbcb00f64b99"],
+  ["meter6-matte.bwl", "Arcade", "Data/meter6-matte.bwl", "0258c988ecd109580d996c4985a183bd46899b41d922591a56524b45e02f302f"],
+  ["meter6.bwl", "Arcade", "Data/meter6.bwl", "cc4ce9fe2b2f0058bbfdf6c6b55a02891ffb594d84484681c008ce14d3efe60c"],
+  ["meter7.bwl", "Arcade", "Data/meter7.bwl", "a69a9cc1d39a0696d58e14ae0c207880c919417552dfa0f3cff1ff9facce2fa1"],
+  ["meter8.bwl", "Arcade", "Data/meter8.bwl", "4f53b56fd119c3a37318e40bb92448a1f137027436a99d6defdbde4d0e6d3ca9"],
+  ["meter9.bwl", "Arcade", "Data/meter9.bwl", "7840e700074d946c32ce6cac04160cf83695620fb9cad3256124af08d9c13a32"],
+  ["meter_middle_empty.bwl", "Arcade", "Data/meter_middle_empty.bwl", "7b77627367c6408a11589d43e0e855814aab8c2a331ec9df8a0f4460f2e262ec"],
+  ["meter_right_empty.bwl", "Arcade", "Data/meter_right_empty.bwl", "e913629684619631f4adc5a0e918af678c056bde4782ee527a1e3947c87622cc"],
   [
    "01-0001.rec",
    "Arcade",

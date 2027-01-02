@@ -2,9 +2,11 @@
 #define DIRECT3D_VERSION 0x0700
 #define NOMINMAX
 #include <windows.h>
+#include <gdiplus.h>
 #include <ddraw.h>
 #include <d3d.h>
 #include <algorithm>
+#include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -656,7 +658,25 @@ static void drawBorders(IDirectDrawSurface7* target){
     auto preview=live::field<IDirectDrawSurface7*>(app,0x254+4*lane);
     if(preview)frame.preview(target,preview);
 }
+#include "speed_meter.h"
+// Only the simulation thread touches the ball input.
+static atomic<int> sensitivity{0};
+static void updateSensitivity(void* game){
+    int& level=live::field<int>(static_cast<unsigned char*>(game),0xfd4);
+    int choice=sensitivity.load();
+    if(!choice){
+        int saved=GetPrivateProfileIntW(L"Input",L"MouseSensitivity",4,
+                                       (gameDirectory()/L"HyperBowl.ini").c_str());
+        choice=(saved>=1&&saved<=10)?saved:4;
+        sensitivity.store(choice);
+    }
+    // The input table in link_settings.py indexes the Normal dot (4) at 5.
+    level=choice+1;
+
+}
+
 extern "C" int __stdcall PauseSettings(IDirectDrawSurface7* surface,int key,int paused){
+ if(key==-112){updateSensitivity(surface);return 0;}
  if(key==-110)return startupDisplay();
  if(key==-108)return textureClamp::create(*reinterpret_cast<const textureClamp::CreateArgs*>(surface));
  if(key==-109){
@@ -724,8 +744,22 @@ extern "C" int __stdcall PauseSettings(IDirectDrawSurface7* surface,int key,int 
  if(key==0){
     windowMode::updateCursor(paused!=0);
     drawBorders(surface);
+    if(!paused)speedMeter::draw(sensitivity.load());
  }
  unique_lock<recursive_mutex> lock(guard);
+ if(!paused&&!surface&&(key==VK_LEFT||key==VK_RIGHT)){
+    int level=sensitivity.load();
+    if(level){
+        int next=clamp(level+(key==VK_RIGHT?1:-1),1,10);
+        speedMeter::shownAt.store(GetTickCount());
+        if(next!=level){
+            sensitivity.store(next);
+            WritePrivateProfileStringW(L"Input",L"MouseSensitivity",to_wstring(next).c_str(),
+                                       (gameDirectory()/L"HyperBowl.ini").c_str());
+        }
+        return 1;
+    }
+ }
  if(!paused){menu.width=0;menu.pressed=-1;menu.active=false;menu.settingsSelected=false;return 0;}
  if(!surface){
     if(key==VK_RETURN&&menu.active&&menu.liveTest&&!menu.qualityPage&&!menu.openPrompt()){

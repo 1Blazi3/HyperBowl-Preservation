@@ -7,9 +7,9 @@ Start with [Build.cmd](../Build.cmd) or follow the [build instructions](../READM
 | File | Purpose |
 | --- | --- |
 | `sources.py` | Locates the game files in folders, on discs or inside ZIPs, ISOs and the Arcade installer. Extracts the required files without running the installer. |
-| `manifest.json` | Lists the 203 base Data files, where each comes from and its expected SHA-256 checksum. Also records the ordered edits to the Plus executable and the checksum after each stage. |
+| `manifest.json` | Lists the 241 base Data files, where each comes from and its expected SHA-256 checksum. Also records the ordered edits to the Plus executable and the checksum after each stage. |
 | `executable.py` | Checks the original Plus executable, applies the lane and display edits in order, verifies each stage and calls `link_settings.py`. |
-| `link_settings.py` | Connects the game to `BowlSettings.dll` for the live HUD, loading screens, window controls and texture fixes. |
+| `link_settings.py` | Connects the game to `BowlSettings.dll` for mouse sensitivity, the live HUD, loading screens, window controls and texture fixes. |
 
 ## Game data
 
@@ -49,6 +49,6 @@ The builder copies these three files from `Runtime` into the game folder beside 
 
 | File | Purpose |
 | --- | --- |
-| `Runtime/BowlSettings.dll` | Provides the in-game settings menu and handles display and HUD changes. The [DLL source](../Optional/SettingsDLL/) is included for developers. |
-| `Runtime/HyperBowl.ini` | Sets the initial resolution, layout, HUD width, display mode list and per-texture clamp rules. Defaults to native resolution with the game and HUD at full width. |
+| `Runtime/BowlSettings.dll` | Displays the Arcade Ball Speed meter, saves mouse sensitivity, provides the in-game settings menu and handles display and HUD changes. The [DLL source](../Optional/SettingsDLL/) is included for developers. |
+| `Runtime/HyperBowl.ini` | Sets the initial resolution, layout, HUD width, mouse sensitivity (level 4, Normal), display mode list and per-texture clamp rules. Defaults to native resolution with the game and HUD at full width. |
 | `Runtime/dgVoodoo.conf` | Configures the graphics wrapper. The builder takes `DDraw.dll` and `D3DImm.dll` from the supplied dgVoodoo ZIP. |

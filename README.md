@@ -69,6 +69,19 @@ Each door plays its lane’s Arcade selection ambience as you roll towards it. T
 | San Francisco | City ambience and a cable car. |
 | Tokyo | A bus pulling away, a horn, passing cars and the monorail. |
 
+### Mouse sensitivity
+
+Press **Left** or **Right** during play to adjust mouse sensitivity. The Arcade Ball Speed meter appears for two seconds. The game saves your choice as `MouseSensitivity` under `[Input]` in `HyperBowl.ini`.
+
+**Normal** is the dot at level 4 and matches the original Plus mouse response and swipe limit. Both scale together as you change levels.
+
+| Meter level | Speed relative to Normal |
+| --- | --- |
+| 1 (Slow), 2, 3 | 50%, 66.67%, 83.33% |
+| 4 (Normal) | 100% |
+| 5, 6, 7, 8, 9 | 125%, 150%, 175%, 200%, 250% |
+| 10 (Hyper) | 300% |
+
 ### General graphics settings and fixes
 
 Open **Display Settings** from the pause menu. The widescreen patches target displays up to 32:9. Several patches let you extend the scenery further using the options in the [graphics patch guide](Patches/README.md).
@@ -136,7 +149,7 @@ For a scripted run of the graphical builder, pass `--build` followed by the same
 4. Press Enter for a new `HyperBowl` folder beside the builder or enter a different new folder. Pick a location outside either source game. The builder will leave an existing output folder alone.
 5. Run **Hyperbowl.exe** in the finished folder. Copy the whole folder to move it. Python is needed only for building or adjusting patches.
 
-A default build contains 277 files. The six files at the top level are the game EXE, BowlSettings.dll, DDraw.dll, D3DImm.dll, HyperBowl.ini and dgVoodoo.conf. Data contains 203 base files and 68 additional Tokyo traffic animations. First launch uses the native resolution in borderless fullscreen. The settings DLL handles later display changes.
+A default build contains 315 files. The six files at the top level are the game EXE, BowlSettings.dll, DDraw.dll, D3DImm.dll, HyperBowl.ini and dgVoodoo.conf. Data contains 241 base files and 68 additional Tokyo traffic animations. First launch uses the native resolution in borderless fullscreen. The settings DLL handles mouse sensitivity and display changes.
 
 ## Choose one source per edition
 
