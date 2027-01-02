@@ -8,6 +8,8 @@ import re
 # Indexed by Plus lane ID. Replay numbers follow Arcade recording order.
 REPLAY = bytes((0, 3, 5, 1, 2, 4, 6))
 INVERT = bytes(range(255, -1, -1))
+# Display profiles rewrite 0xa8800..0xa887f for the framed lane preview.
+STREET = 0xa8900
 
 
 def branch(op, source, target):
@@ -59,11 +61,11 @@ def street_events(data):
     emit('83b9 08030000 00')
     finish('75')
     emit('6aff')
-    code.extend(branch('e8',0xa8800+len(code),0x24e60))
+    code.extend(branch('e8',STREET+len(code),0x24e60))
     for pos in exits:
         code[pos] = len(code)-pos-1
     emit('61')
-    code.extend(branch('e9',0xa8800+len(code),0xa8120))
+    code.extend(branch('e9',STREET+len(code),0xa8120))
     return code, table
 
 
@@ -183,11 +185,13 @@ def patch_image(image, data):
     put(0xb1b0, bytes.fromhex('ff15cc924a008bc8b8abaaaaaaf7e18bc233d2d1e8f7f78b8ec00f000033c083f9030f95c040'),
         (branch('e8',0xb1b0,0xa8da8) + bytes.fromhex('8b8e c00f0000 0fb681 a2b04000')).ljust(38, b'\x90'))
     street, table = street_events(data)
-    put(0xa8800, bytes(len(street)), street)
+    if len(street)>0x80:
+        raise ValueError('Street events exceed the space before the startup hook')
+    put(STREET, bytes(len(street)), street)
     put(0xa8c40, bytes(len(table)), table)
     event = water_event(data)
     put(0xa8120, bytes(len(event)), event)
-    put(0xb2c3, bytes.fromhex('e8e8680000'), branch('e8',0xb2c3,0xa8800))
+    put(0xb2c3, bytes.fromhex('e8e8680000'), branch('e8',0xb2c3,STREET))
     return result
 
 

@@ -19,6 +19,7 @@
 #include "loading_layout.h"
 #include "window_mode.h"
 #include "texture_clamp.h"
+#pragma comment(lib,"dxguid.lib")
 #pragma comment(linker,"/EXPORT:PauseSettings=_PauseSettings@12")
 using namespace std;
 static filesystem::path gameDirectory(){
@@ -35,9 +36,9 @@ struct Menu {
  vector<Mode> modes;
  enum Row { Aspect, Resolution, Window, Display, Layout, Quality, RowCount };
  int index=0,row=Aspect;
- unsigned frame=0; bool active=false,settingsSelected=false,liveTest=false;
+ unsigned frame=0; bool active=false,settingsSelected=false;
  string message,stored;
- bool qualityAvailable=false,qualityPage=false,liveQuality=false,qualitySaved=false;
+ bool qualityAvailable=false,qualityPage=false,qualitySaved=false;
  bool fake=false,savedFake=false;
  bool windowAvailable=false,windowed=false,savedWindowed=false;
  vector<displayOutputs::Output> outputs;
@@ -128,7 +129,6 @@ struct Menu {
         savedOutput=outputIndex;
     }
     qualityPage=false;
-    liveQuality=liveTest=true;
     auto choices=gameConfig::choices(gameDirectory()/"HyperBowl.ini");
     auto* app=live::field<unsigned char*>(live::image(),0x163da4);
     auto* renderer=app?live::field<unsigned char*>(app,0x94):nullptr;
@@ -171,7 +171,7 @@ struct Menu {
     if(!gameConfig::save(gameDirectory()/"HyperBowl.ini",modes[index].size,frame)){
         message="Could not save settings";return;
     }
-    stored=value(); message="Saved for next launch";
+    stored=value();
  }
  int key(int k,int paused){
     if(k==VK_F5)return 0;
@@ -201,7 +201,7 @@ struct Menu {
             qualityPage=qualityAvailable;
             qualityRow=0;
             message.clear();
-        }else save();
+        }
         return true;
     }
     if(k==VK_UP||k==VK_DOWN){
@@ -294,7 +294,7 @@ struct Menu {
     }else{
         text(0,-132,26,"DISPLAY SETTINGS",gold);
 
-        const string labels[]={"Aspect ratio","Resolution","Window mode","Fullscreen display","Layout","Graphics options"};
+        const string labels[]={"Aspect ratio","Resolution","Window mode","Display","Layout","Graphics options"};
         const string values[]={modes[index].group,modes[index].size,windowed?"Windowed":fake?"Borderless":"Fullscreen",
                                outputs.empty()?"Default":outputs[outputIndex].label,
                                frame==2?"Fitted borders":frame?"Original frame":"Full play area","Open  >"};
@@ -318,9 +318,8 @@ struct Menu {
         targets.push_back({{-130,applyY-2,130,backY-2},10});
         targets.push_back({{-60,backY-2,60,backY+17},11});
         const bool opensQuality=openPrompt();
-        const bool appliesLive=qualityPage?liveQuality:liveTest;
         if(!message.empty())text(0,qualityPage?44:hasDisplay?105:windowAvailable?21:qualityAvailable?13:4,15,message,gold);
-        text(0,hasDisplay?125:119,15,opensQuality?"ENTER   OPEN":appliesLive?"ENTER   APPLY":"ENTER   SAVE FOR NEXT LAUNCH",ice);
+        text(0,hasDisplay?125:119,15,opensQuality?"ENTER   OPEN":"ENTER   APPLY",ice);
         text(0,hasDisplay?143:139,15,"ESC   BACK",ice);
     }
     RestoreDC(dc,state);
@@ -351,18 +350,9 @@ static LRESULT CALLBACK windowActivation(int code,WPARAM target,LPARAM detail){
 // Convert a physical client point to the same 720-unit space used by Menu::paint.
 static bool menuPoint(HWND hwnd,POINT& pt){
     RECT bounds{};
-    if(windowMode::windowActive){
-        if(!GetClientRect(hwnd,&bounds)||!ScreenToClient(hwnd,&pt))return false;
-    }else{
-        MONITORINFO info{sizeof(info)};
-        if(!GetMonitorInfoW(MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST),&info))return false;
-        bounds=info.rcMonitor;
-    }
-    int w=bounds.right-bounds.left,h=bounds.bottom-bounds.top;
-    if(w<=0||h<=0||!menu.width||!menu.height||!PtInRect(&bounds,pt))return false;
-    int fitW=std::min(w,MulDiv(h,menu.width,menu.height));
-    int fitH=std::min(h,MulDiv(w,menu.height,menu.width));
-    int scale=std::min(fitH,2*fitW);
+    if(!windowMode::imageRect(hwnd,menu.width,menu.height,bounds)||!PtInRect(&bounds,pt))return false;
+    const int w=bounds.right-bounds.left,h=bounds.bottom-bounds.top;
+    int scale=std::min(h,2*w);
     if(scale<=0)return false;
     pt.x=MulDiv(pt.x-bounds.left-w/2,720,scale);
     pt.y=MulDiv(pt.y-bounds.top-h/2,720,scale);
@@ -382,6 +372,9 @@ static void pauseMouse(MSG& msg){
     const int state=reinterpret_cast<int(__thiscall*)(void*)>(live::image()+0x77c0)(controller);
     if(state<1||state>5)return;
     POINT pt=msg.pt;
+    // dgVoodoo can translate message coordinates into render pixels.
+    CURSORINFO cursor{sizeof(cursor)};
+    if(windowMode::windowActive&&GetCursorInfo(&cursor))pt=cursor.ptScreenPos;
     const bool right=event>=WM_RBUTTONDOWN&&event<=WM_RBUTTONDBLCLK;
     const bool middle=event>=WM_MBUTTONDOWN&&event<=WM_MBUTTONDBLCLK;
     const bool click=event==WM_LBUTTONUP||event==WM_RBUTTONUP||event==WM_MBUTTONUP;
@@ -491,39 +484,57 @@ static DisplayResult applyDisplay(live::Choice choice,bool changeWindow,bool win
         configEdited=false;
         return true;
     };
-    windowMode::holdAcrossReset(windowed);
+    const bool borderless=changeWindow?(!windowed&&(fake<0?original.fake:fake!=0)):windowMode::borderless;
+    windowMode::holdAcrossReset(windowed,borderless);
     result.message=live::apply(choice,
                                configEdited,configEdited?std::function<bool()>(restoreConfig):nullptr);
     result.applied=strcmp(result.message,"Resolution applied")==0;
     if(!result.applied&&strcmp(result.message,"Resolution already active")!=0){
         if(!restoreConfig())result.message="Unable to restore the previous window settings";
-        if(changeWindow&&original.isWindowed())windowMode::attach();
-        else windowMode::holdAcrossReset(savedWindowMode());
+        windowMode::holdAcrossReset(false,false);
+        if(windowMode::borderless||savedWindowMode())windowMode::attach();
         return result;
     }
     result.windowChanged=changeWindow;
     if(displayShortcuts&&changeWindow){
-        windowMode::borderless=!windowed&&(fake<0?original.fake:fake!=0);
+        windowMode::borderless=borderless;
         windowMode::minimizeFullscreen=!windowed&&!windowMode::borderless;
     }
-    if(windowed&&result.applied)windowMode::attach();
-    if(changeWindow)result.message=windowed?"Windowed mode applied":"Fullscreen mode applied";
+    if(changeWindow)result.message=windowed?"Windowed mode applied":borderless?"Borderless mode applied":"Fullscreen mode applied";
+    if((windowed||borderless)&&result.applied)windowMode::attach();
     if(output){
-        // dgVoodoo binds the fullscreen output when the renderer starts.
-        // Save the output after the same-session graphics changes complete.
+        // Keep the active monitor until startup, including across graphics resets.
         quality::Config edited;
         result.outputSaved=edited.saveDisplay(configPath,false,windowed,output->adapter.c_str(),output->output.c_str());
-        result.message=result.outputSaved?"Display saved. Restart to switch":"Could not save fullscreen display";
+        result.message=result.outputSaved?"Display saved. Restart to switch":"Could not save display";
     }
     return result;
 }
 static unsigned liveGeneration=0;
-// Windows reports preferred sizes before rotation. Match the primary
+// Windows reports preferred sizes before rotation. Match the selected
 // desktop source and turn the preferred mode into desktop coordinates.
 static live::Choice nativeDisplay(){
+    quality::Config config;
+    if(config.load(gameDirectory()/"dgVoodoo.conf")&&config.hasOutput()){
+        const auto adapter=config.text.substr(config.adapterValue.start,config.adapterValue.length);
+        const auto output=config.text.substr(config.outputValue.start,config.outputValue.length);
+        if(output!="default"){
+            for(const auto& item:displayOutputs::enumerate()){
+                if(item.output==output&&(item.adapter==adapter||(adapter=="all"&&item.adapter=="1"))){
+                    windowMode::outputMonitor=item.monitor;
+                    break;
+                }
+            }
+        }
+    }
+    if(!windowMode::outputMonitor)
+        windowMode::outputMonitor=MonitorFromPoint(POINT{},MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFOEXW monitor{};
+    monitor.cbSize=sizeof(monitor);
+    GetMonitorInfoW(windowMode::outputMonitor,&monitor);
     DEVMODEW desktop{};
     desktop.dmSize=sizeof(desktop);
-    EnumDisplaySettingsW(nullptr,ENUM_CURRENT_SETTINGS,&desktop);
+    EnumDisplaySettingsW(monitor.szDevice[0]?monitor.szDevice:nullptr,ENUM_CURRENT_SETTINGS,&desktop);
     live::Choice fallback{desktop.dmPelsWidth,desktop.dmPelsHeight,0};
     UINT32 np=0,nm=0;
     if(GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS,&np,&nm)!=ERROR_SUCCESS)return fallback;
@@ -535,7 +546,7 @@ static live::Choice nativeDisplay(){
         const auto index=path.sourceInfo.modeInfoIdx;
         if(index>=nm||modes[index].infoType!=DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE)continue;
         const auto pos=modes[index].sourceMode.position;
-        if(pos.x||pos.y)continue;
+        if(pos.x!=monitor.rcMonitor.left||pos.y!=monitor.rcMonitor.top)continue;
         DISPLAYCONFIG_TARGET_PREFERRED_MODE preferred{};
         preferred.header={DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_PREFERRED_MODE,sizeof(preferred),
                           path.targetInfo.adapterId,path.targetInfo.id};
@@ -548,6 +559,42 @@ static live::Choice nativeDisplay(){
     return fallback;
 }
 
+// dgVoodoo enumerates modes for the configured output. The INI and Windows
+// mode lists also include sizes available only on other monitors.
+static HRESULT WINAPI collectMode(DDSURFACEDESC2* desc,void* context){
+    if(desc->ddpfPixelFormat.dwRGBBitCount==16&&
+       !gameConfig::group(desc->dwWidth,desc->dwHeight).empty())
+        static_cast<set<gameConfig::Size>*>(context)->emplace(desc->dwWidth,desc->dwHeight);
+    return DDENUMRET_OK;
+}
+
+static set<gameConfig::Size> startupModes(){
+    auto module=GetModuleHandleW(L"DDraw.dll");
+    if(!module)return {};
+    auto create=reinterpret_cast<decltype(&DirectDrawCreateEx)>(GetProcAddress(module,"DirectDrawCreateEx"));
+    Microsoft::WRL::ComPtr<IDirectDraw7> dd;
+    if(!create||FAILED(create(nullptr,reinterpret_cast<void**>(dd.GetAddressOf()),IID_IDirectDraw7,nullptr)))
+        return {};
+    set<gameConfig::Size> modes;
+    if(FAILED(dd->EnumDisplayModes(0,nullptr,&modes,collectMode)))return {};
+    return modes;
+}
+
+static bool chooseStartup(live::Choice requested,live::Choice native,const string& layout,
+                          const set<gameConfig::Size>& modes,const function<bool(live::Choice)>& select){
+    set<gameConfig::Size> tried;
+    const live::Choice candidates[]={requested,native,{1920,1080,0},{800,600,0}};
+    for(auto target:candidates){
+        const auto w=target.width,h=target.height;
+        if(gameConfig::group(w,h).empty()||!tried.emplace(w,h).second)continue;
+        if(!modes.empty()&&!modes.count({w,h}))continue;
+        if(layout=="fitted"&&w*3>h*4)target.frame=2;
+        if(layout=="original"&&w*3==h*4)target.frame=1;
+        if(select(target))return true;
+    }
+    return false;
+}
+
 // Called once before WinMain. Every subsystem sees the selected dimensions
 // on its first read. No device reset or late descriptor replacement.
 static int startupDisplay(){
@@ -555,12 +602,14 @@ static int startupDisplay(){
     if(reinterpret_cast<uintptr_t>(base)!=0x400000)return 0;
     const live::Choice initial{live::field<unsigned>(base,0x683be),
                                live::field<unsigned>(base,0x683c7),live::activeLayout()};
+    auto selected=initial;
     auto select=[&](live::Choice target){
         if(!target.width||!target.height)return false;
         if(initial.width==target.width&&initial.height==target.height&&initial.frame==target.frame)return true;
         live::Bytes previous,next;
-        return live::selectProfiles(initial,target,previous,next)&&
-               live::applyProfile(previous,next);
+        if(!live::selectProfiles(initial,target,previous,next)||!live::applyProfile(previous,next))return false;
+        selected=target;
+        return true;
     };
     const auto path=gameDirectory()/"HyperBowl.ini";
     textureClamp::load(path);
@@ -571,12 +620,10 @@ static int startupDisplay(){
     auto target=native;
     unsigned w=0,h=0;
     if(gameConfig::size(resolution,w,h)&&gameConfig::choices(path).count({w,h}))target={w,h,0};
-    if(layout=="fitted"&&target.width*3>target.height*4)target.frame=2;
-    if(layout=="original"&&target.width*3==target.height*4)target.frame=1;
-    if(gameConfig::group(target.width,target.height).empty()||!select(target))target=initial;
+    chooseStartup(target,native,layout,startupModes(),select);
     #ifdef HYPERBOWL_DIAGNOSTICS
     ofstream out(gameDirectory()/"PauseSettings.log",ios::app);
-    out<<"Startup before WinMain "<<target.width<<"x"<<target.height<<" layout "<<target.frame<<"\n";
+    out<<"Startup before WinMain "<<selected.width<<"x"<<selected.height<<" layout "<<selected.frame<<"\n";
     #endif
     return 0;
 }
@@ -717,14 +764,14 @@ extern "C" int __stdcall PauseSettings(IDirectDrawSurface7* surface,int key,int 
             const bool windowed=savedWindowMode();
             displayShortcuts=true;
             quality::Config startup;
-            windowMode::borderless=displayShortcuts&&!windowed&&startup.load(gameDirectory()/"dgVoodoo.conf")&&startup.fake;
-            windowMode::minimizeFullscreen=displayShortcuts&&!windowed&&!windowMode::borderless;
-            if(displayShortcuts){
-                const DWORD thread=GetWindowThreadProcessId(windowMode::gameWindow(),nullptr);
-                if(thread)SetWindowsHookExW(WH_GETMESSAGE,displayKeys,nullptr,thread);
-                if(thread)SetWindowsHookExW(WH_CBT,windowActivation,nullptr,thread);
+            windowMode::borderless=!windowed&&startup.load(gameDirectory()/"dgVoodoo.conf")&&startup.fake;
+            windowMode::minimizeFullscreen=!windowed&&!windowMode::borderless;
+            const DWORD thread=GetWindowThreadProcessId(windowMode::gameWindow(),nullptr);
+            if(thread){
+                SetWindowsHookExW(WH_GETMESSAGE,displayKeys,nullptr,thread);
+                SetWindowsHookExW(WH_CBT,windowActivation,nullptr,thread);
             }
-            if(windowed)windowMode::attach();
+            if(windowed||windowMode::borderless)windowMode::attach();
         }
     }
     auto source=reinterpret_cast<IDirectDrawSurface7*>(paused);
@@ -762,7 +809,7 @@ extern "C" int __stdcall PauseSettings(IDirectDrawSurface7* surface,int key,int 
  }
  if(!paused){menu.width=0;menu.pressed=-1;menu.active=false;menu.settingsSelected=false;return 0;}
  if(!surface){
-    if(key==VK_RETURN&&menu.active&&menu.liveTest&&!menu.qualityPage&&!menu.openPrompt()){
+    if(key==VK_RETURN&&menu.active&&!menu.qualityPage&&!menu.openPrompt()){
 
         live::Choice target{};
         target.frame=menu.frame;
@@ -784,27 +831,25 @@ extern "C" int __stdcall PauseSettings(IDirectDrawSurface7* surface,int key,int 
         if(result.applied||result.outputSaved||strcmp(result.message,"Resolution already active")==0){
             if(result.windowChanged){menu.savedWindowed=windowed;menu.savedFake=menu.fake;}
             if(result.outputSaved)menu.savedOutput=menu.outputIndex;
-            menu.save();
-            if(menu.message=="Saved for next launch")menu.message=result.message;
+            // Switching monitors alone must not persist a temporary fallback.
+            if(menu.value()!=menu.stored)menu.save();
         }
         return 1;
     }
     const int handled=menu.key(key,paused);
     if(menu.qualitySaved){
         menu.qualitySaved=false;
-        if(menu.liveQuality){
-            lock.unlock();
-            const bool windowed=savedWindowMode();
-            windowMode::holdAcrossReset(windowed);
-            const bool applied=live::reloadGraphics();
-            if(applied&&windowed)windowMode::attach();
-            lock.lock();
-            if(applied){
-                ++liveGeneration;
-                menu.message="Graphics settings applied";
-                trace("Graphics quality applied live",1);
-            }else trace("Graphics quality saved for next launch",0);
-        }
+        lock.unlock();
+        const bool windowed=savedWindowMode();
+        windowMode::holdAcrossReset(windowed,windowMode::borderless);
+        const bool applied=live::reloadGraphics();
+        if(windowed||windowMode::borderless)windowMode::attach();
+        lock.lock();
+        if(applied){
+            ++liveGeneration;
+            menu.message="Graphics settings applied";
+            trace("Graphics quality applied live",1);
+        }else trace("Graphics quality saved for next launch",0);
     }
     return handled;
  }
@@ -821,7 +866,7 @@ extern "C" int __stdcall PauseSettings(IDirectDrawSurface7* surface,int key,int 
  }
  if(paused>=1 && paused<=5)menu.paint(dc,desc.dwWidth,desc.dwHeight,paused);
 #ifdef HYPERBOWL_DIAGNOSTICS
- if(menu.liveTest){
+ if(menu.active){
     static DWORD lastWidth=0,lastHeight=0;
     static unsigned lastGeneration=0;
     if(lastWidth!=desc.dwWidth||lastHeight!=desc.dwHeight||lastGeneration!=liveGeneration){

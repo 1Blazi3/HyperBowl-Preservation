@@ -5,6 +5,9 @@ namespace windowMode {
     constexpr UINT toggleFullscreen=WM_APP+0x49;
     constexpr UINT restoreFullscreen=WM_APP+0x4a;
     static bool borderless=false;
+    static HMONITOR outputMonitor=nullptr;
+    static RECT borderlessRect{};
+    static bool lockBounds=false;
     static bool minimizeFullscreen=false;
     static bool fullscreenSuspended=false;
     static HWND trackedWindow=nullptr;
@@ -58,9 +61,30 @@ namespace windowMode {
         return app?live::field<HWND>(app,0x90):nullptr;
     }
 
-    // Borderless shares pointer and focus handling without using the framed window style.
     inline HWND desktopWindow(){
-        return borderless?gameWindow():(windowActive?trackedWindow:nullptr);
+        return windowActive?trackedWindow:nullptr;
+    }
+
+    inline bool imageRect(HWND hwnd,int rw,int rh,RECT& bounds){
+        if(rw<=0||rh<=0)return false;
+        if(windowActive){
+            if(!GetClientRect(hwnd,&bounds))return false;
+            POINT origin{};
+            if(!ClientToScreen(hwnd,&origin))return false;
+            OffsetRect(&bounds,origin.x,origin.y);
+        }else{
+            MONITORINFO info{sizeof(info)};
+            if(!GetMonitorInfoW(MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST),&info))return false;
+            bounds=info.rcMonitor;
+        }
+        const int w=bounds.right-bounds.left,h=bounds.bottom-bounds.top;
+        if(w<=0||h<=0)return false;
+        const int fitW=std::min(w,MulDiv(h,rw,rh)),fitH=std::min(h,MulDiv(w,rh,rw));
+        bounds.left+=(w-fitW)/2;
+        bounds.top+=(h-fitH)/2;
+        bounds.right=bounds.left+fitW;
+        bounds.bottom=bounds.top+fitH;
+        return fitW>0&&fitH>0;
     }
 
     inline void updateCursor(bool paused){
@@ -74,34 +98,12 @@ namespace windowMode {
             return;
         }
         restorePointer();
-        // Oversized render modes and non-client borders can span outputs.
-
         MONITORINFO monitor{sizeof(monitor)};
-        RECT client{},wanted{};
+        RECT image{},wanted{};
+        auto base=live::image();
         if(!GetMonitorInfoW(MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST),&monitor)||
-           !GetClientRect(hwnd,&client)){releaseCursor();return;}
-        POINT tl{client.left,client.top},br{client.right,client.bottom};
-        if(!ClientToScreen(hwnd,&tl)||!ClientToScreen(hwnd,&br)){
-            releaseCursor();return;
-        }
-        const RECT bounds{tl.x,tl.y,br.x,br.y};
-        if(!IntersectRect(&wanted,&bounds,&monitor.rcMonitor)){releaseCursor();return;}
-        if(fullscreen){
-            // dgVoodoo uses stretched_ar. Its fullscreen HWND can temporarily
-            // report the render size while it switches the monitor mode.
-            wanted=monitor.rcMonitor;
-            auto base=live::image();
-            const int rw=live::field<int>(base,0x683be),rh=live::field<int>(base,0x683c7);
-            const int w=wanted.right-wanted.left,h=wanted.bottom-wanted.top;
-            if(rw>0&&rh>0){
-                const int fittedW=std::min(w,MulDiv(h,rw,rh));
-                const int fittedH=std::min(h,MulDiv(w,rh,rw));
-                wanted.left+=(w-fittedW)/2;
-                wanted.top+=(h-fittedH)/2;
-                wanted.right=wanted.left+fittedW;
-                wanted.bottom=wanted.top+fittedH;
-            }
-        }
+           !imageRect(hwnd,live::field<int>(base,0x683be),live::field<int>(base,0x683c7),image)||
+           !IntersectRect(&wanted,&image,&monitor.rcMonitor)){releaseCursor();return;}
         RECT current{};
         if(cursorConfined&&EqualRect(&wanted,&confinedRect)&&
            GetClipCursor(&current)&&EqualRect(&current,&confinedRect))return;
@@ -112,29 +114,37 @@ namespace windowMode {
     }
     inline void rememberPosition(){
         RECT rect{};
-        if(trackedWindow&&GetWindowRect(trackedWindow,&rect)&&!IsIconic(trackedWindow)){
+        if(!borderless&&trackedWindow&&GetWindowRect(trackedWindow,&rect)&&!IsIconic(trackedWindow)){
             windowPosition={rect.left,rect.top};
             hasWindowPosition=true;
         }
     }
 
-    inline void holdAcrossReset(bool windowed){
+    inline bool monitorBounds(HWND hwnd,RECT& bounds){
+        MONITORINFO info{sizeof(info)};
+        if(!GetMonitorInfoW(outputMonitor,&info)&&
+           !GetMonitorInfoW(MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST),&info))return false;
+        bounds=info.rcMonitor;
+        return true;
+    }
+
+    inline void holdAcrossReset(bool windowed,bool fake){
+        lockBounds=false;
         HWND hwnd=gameWindow();
+        if(fake&&hwnd){
+            trackedWindow=hwnd;
+            lockBounds=holdingPosition=monitorBounds(hwnd,borderlessRect);
+            return;
+        }
         if(!windowed||!hwnd){holdingPosition=false;return;}
         if(windowActive)rememberPosition();
         trackedWindow=hwnd;
-        if(!hasWindowPosition){
-            MONITORINFO monitor{sizeof(monitor)};
-            if(!GetMonitorInfoW(MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST),&monitor))return;
-            windowPosition={monitor.rcWork.left,monitor.rcWork.top};
-            hasWindowPosition=true;
-        }
-        holdingPosition=true;
+        holdingPosition=hasWindowPosition;
     }
 
     inline void releaseStyle(){
         if(windowActive)rememberPosition();
-        holdingPosition=false;
+        holdingPosition=lockBounds=false;
         releaseCursor();
         restorePointer();
         if(windowActive&&IsWindow(trackedWindow))SetWindowLongW(trackedWindow,GWL_STYLE,savedStyle);
@@ -147,35 +157,44 @@ namespace windowMode {
         auto* app=live::field<unsigned char*>(live::image(),0x163da4);
         HWND hwnd=gameWindow();
         if(!app||!hwnd)return false;
-        auto* surface=live::field<IDirectDrawSurface7*>(app,0xa4);
-        DDSURFACEDESC2 desc{};
-        desc.dwSize=sizeof(desc);
-        if(!surface||FAILED(surface->GetSurfaceDesc(&desc))||!desc.dwWidth||!desc.dwHeight)return false;
-        const LONG viewWidth=desc.dwWidth,viewHeight=desc.dwHeight;
-        MONITORINFO monitor{sizeof(monitor)};
-        if(!GetMonitorInfoW(MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST),&monitor))return false;
-        RECT current{};
-        GetWindowRect(hwnd,&current);
-        auto work=monitor.rcWork;
         if(!windowActive||trackedWindow!=hwnd)savedStyle=GetWindowLongW(hwnd,GWL_STYLE);
         trackedWindow=hwnd;
-        const DWORD style=(savedStyle&~(WS_POPUP|WS_MAXIMIZE|WS_THICKFRAME|WS_MAXIMIZEBOX))|
-                          WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
-        const DWORD exStyle=GetWindowLongW(hwnd,GWL_EXSTYLE);
-        RECT border{};
-        if(!AdjustWindowRectEx(&border,style,FALSE,exStyle))return false;
-        const LONG width=viewWidth+border.right-border.left;
-        const LONG height=viewHeight+border.bottom-border.top;
-        // Keep native client dimensions even when the window exceeds the
-        // work area. Only adjust its position so the title bar is reachable.
-        const auto origin=[](LONG preferred,LONG start,LONG end,LONG extent){
-            const LONG last=std::max(start,end-extent);
-            return std::clamp(preferred,start,last);
-        };
-        const LONG x=origin(hasWindowPosition?windowPosition.x:current.left,work.left,work.right,width);
-        const LONG y=origin(hasWindowPosition?windowPosition.y:current.top,work.top,work.bottom,height);
-        windowPosition={x,y};
-        hasWindowPosition=true;
+        DWORD style=savedStyle&~(WS_MAXIMIZE|WS_THICKFRAME|WS_MAXIMIZEBOX);
+        LONG x,y,width,height;
+        if(borderless){
+            style=(style&~WS_CAPTION)|WS_POPUP;
+            if(!monitorBounds(hwnd,borderlessRect))return false;
+            x=borderlessRect.left;
+            y=borderlessRect.top;
+            width=borderlessRect.right-x;
+            height=borderlessRect.bottom-y;
+        }else{
+            style=(style&~WS_POPUP)|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
+            auto* surface=live::field<IDirectDrawSurface7*>(app,0xa4);
+            DDSURFACEDESC2 desc{};
+            desc.dwSize=sizeof(desc);
+            if(!surface||FAILED(surface->GetSurfaceDesc(&desc))||!desc.dwWidth||!desc.dwHeight)return false;
+            RECT border{};
+            if(!AdjustWindowRectEx(&border,style,FALSE,GetWindowLongW(hwnd,GWL_EXSTYLE)))return false;
+            width=desc.dwWidth+border.right-border.left;
+            height=desc.dwHeight+border.bottom-border.top;
+            // Preserve the client size and keep the title bar reachable.
+            POINT origin=windowPosition;
+            HMONITOR target=hasWindowPosition?MonitorFromPoint(origin,MONITOR_DEFAULTTONEAREST):outputMonitor;
+            MONITORINFO monitor{sizeof(monitor)};
+            if(!GetMonitorInfoW(target,&monitor)&&
+               !GetMonitorInfoW(MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST),&monitor))return false;
+            auto work=monitor.rcWork;
+            if(!hasWindowPosition){
+                origin.x=work.left+(work.right-work.left-width)/2;
+                origin.y=work.top+(work.bottom-work.top-height)/2;
+            }
+            x=std::clamp(origin.x,work.left,std::max(work.left,work.right-width));
+            y=std::clamp(origin.y,work.top,std::max(work.top,work.bottom-height));
+            windowPosition={x,y};
+            hasWindowPosition=true;
+        }
+        lockBounds=borderless;
         holdingPosition=true;
         ClipCursor(nullptr);
         SetWindowLongW(hwnd,GWL_STYLE,style);
@@ -202,9 +221,16 @@ namespace windowMode {
         }
         if(message==WM_WINDOWPOSCHANGING&&holdingPosition&&data&&!IsIconic(trackedWindow)){
             auto* position=reinterpret_cast<WINDOWPOS*>(data);
-            if(position->hwnd==trackedWindow&&!(position->flags&(SWP_NOMOVE|SWP_HIDEWINDOW))){
-                position->x=windowPosition.x;
-                position->y=windowPosition.y;
+            if(position->hwnd==trackedWindow&&!(position->flags&SWP_HIDEWINDOW)){
+                if(lockBounds){
+                    position->x=borderlessRect.left;
+                    position->y=borderlessRect.top;
+                    position->cx=borderlessRect.right-borderlessRect.left;
+                    position->cy=borderlessRect.bottom-borderlessRect.top;
+                }else{
+                    position->x=windowPosition.x;
+                    position->y=windowPosition.y;
+                }
             }
             return 0; // Let the normal window procedure finish the operation.
         }

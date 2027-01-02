@@ -88,8 +88,9 @@ Open **Display Settings** from the pause menu. The widescreen patches target dis
 
 | Setting | Options |
 | --- | --- |
-| Aspect ratio and resolution | Starts at the native resolution. Choose from preset resolutions and compatible modes detected on connected displays. |
-| Window mode | Choose Borderless (default), Fullscreen (exclusive) or Windowed. **Alt+Enter** toggles between Windowed and the last fullscreen choice. Choose which monitor to use for fullscreen and restart the game to switch monitors. |
+| Aspect ratio and resolution | Startup tries your saved resolution, then the selected monitor’s native resolution, then 1920×1080 and finally 800×600. It skips unavailable modes and keeps your saved choice. |
+| Window mode | Choose Borderless (default), Fullscreen (exclusive) or Windowed. **Alt+Enter** toggles between Windowed and the last fullscreen choice. |
+| Display | Choose a monitor and apply the setting, then restart HyperBowl to switch displays in any window mode. Default selects the primary monitor. |
 | Layout | **Full play area** removes the borders by default. Choose **Original frame** at 4:3 or **Fitted borders** on wider displays. |
 | HUD width | The HUD follows the edges of the play area as the resolution changes. Choose **16:9 max** under **Graphics options** to bring it closer to the centre on ultrawide displays. |
 | Graphics quality | Under **Graphics options**, select up to 8x anti-aliasing and 16x anisotropic filtering. |

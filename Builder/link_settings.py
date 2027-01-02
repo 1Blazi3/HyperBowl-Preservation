@@ -38,16 +38,16 @@ def link(data,live_hud=False,loading_layout=False,window_mode=False,texture_clam
         code=hx('6a00 6a92 6a00')+call  # PauseSettings(nullptr,-110,0)
         write(stub,code+branch(stub+len(code),winmain))
     if texture_clamp:
-        if any(b[0xa8900:0xa8980]):raise ValueError('Texture hook area is occupied')
+        if any(b[0xa8b20:0xa8b40]):raise ValueError('Texture hook area is occupied')
         # Preserve the original cdecl stack. The callback invokes the stock
         # texture creator, then associates the returned surface with its axis.
-        create=0xa8900
+        create=0xa8b20
         for site in (0x401b8,0x63945,0x641e0,0x64215):
             if b[site:site+5]!=branch(site,0x3df50,b'\xe8'):
                 raise ValueError('Unexpected texture creation call')
             write(site,branch(site,create,b'\xe8'))
         write(create,hx('8d442404 6a00 6a94 50')+call+hx('c3'))
-        apply=0xa8940
+        apply=0xa8b30
         redirect(0x3ef5c,'8b0dac7f4c0033c08a45053bc1741350a3ac7f4c008b166a0c6a0056ff9294000000',apply)
         code=hx('56 6a93 55')+call
         write(apply,code+branch(apply+len(code),0x3ef7e))

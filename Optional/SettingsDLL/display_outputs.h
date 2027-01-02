@@ -5,7 +5,7 @@
 #include <vector>
 
 namespace displayOutputs {
-    struct Output { std::string label,adapter,output; };
+    struct Output { std::string label,adapter,output; HMONITOR monitor=nullptr; };
 
     inline std::vector<Output> enumerate(){
         using Microsoft::WRL::ComPtr;
@@ -24,7 +24,7 @@ namespace displayOutputs {
                 const auto number=device.find_last_not_of(L"0123456789");
                 const auto suffix=device.substr(number+1);
                 const auto label=std::to_string(suffix.empty()?displays.size():std::stoul(suffix));
-                displays.push_back({"Display "+label,std::to_string(a+1),std::to_string(o+1)});
+                displays.push_back({"Display "+label,std::to_string(a+1),std::to_string(o+1),info.Monitor});
             }
         }
         return displays;
