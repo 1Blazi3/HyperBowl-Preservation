@@ -17,8 +17,13 @@ import tempfile
 
 # Face table offset, original count, selected quads, inline material sizes,
 # original length through material references and SHA-256.
+ROAD = range(59, 113)
+# Split the inner walls and tops of both bridge kerbs for projected shadows.
+# Leave the short end caps intact.
+KERBS = (*range(113, 135), *range(139, 188), *range(192, 229))
+
 MESHES = {
-    179: (12588, 229, range(59, 113),
+    179: (12588, 229, (*ROAD, *KERBS),
           {0:151, 59:174955, 113:11111, 131:11114}, 225836,
           "411268e1fc7a4a4c376aeed4c50ede47869cf71c9788b57cd2755b23a223ed65"),
     455: (2696, 31, range(11, 26),
@@ -126,7 +131,7 @@ def rebuild(raw, number, undo):
         materials.append(ref)
     check(p==start+8+size and mat==len(raw))
     if number==179:
-        light_road(raw,[faces[i] for i in selected],undo)
+        light_road(raw,[faces[i] for i in ROAD],undo)
         dither(materials[59],undo)
     if not undo:
         # Preserve winding, planes, normals and UVs. Duplicate just the

@@ -10,6 +10,7 @@ Start with **Build.cmd** or run `py builder_gui.py` for the graphical builder. B
 | Raymond F | For unpacking the EXE and removing the broken DRM. | [GitHub](https://github.com/Raymonf/HyperBowl-unpacked) |
 | Dege | For creating dgVoodoo2, helping the game look and run better on modern Windows systems and resolutions. | [Website](https://dege.fw.hu/) / [GitHub](https://github.com/dege-diosg/dgVoodoo2) |
 | Technicat | For helping keep the game alive on modern platforms and mobile devices with their licensed Unity port. | [itch.io](https://technicat.itch.io/hyperbowl) |
+| Interestor | For creating what looks to be the perfect track ball if someone wants to try a home re-creation of the Arcade machine. | [note.com](https://note.com/murasaki/n/n084d1443cad1?hl=en) |
 ## Fixes and enhancements
 
 TLDR: Imports all lanes from the Arcade Edition into the Plus Edition, retaining the interactive lane selection screen. Various fixes & enhancements are applied to fix original bugs & to make the game work/look better on modern displays.
