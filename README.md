@@ -21,6 +21,7 @@ Every build applies graphics fixes followed by widescreen enhancements. See the 
 
 | Lane | What changes |
 | --- | --- |
+| Attract mode | Shuffles all six lanes each cycle and keeps at least two other lanes between repeats. Each lane shuffles its own recordings and plays every take before repeating one. Includes 23 Arcade and two Plus recordings. Each replay ends three seconds after the first pin starts falling. Tokyo demos synchronise the extended map routes to the recorded traffic timing. |
 | All lanes | Restores the Arcade Edition GUTTER and OUT OF TIME animations and adjusts them for taller and wider aspect ratios. |
 | Classic | Stabilises the large pillars, stone posts, alcove shadows and scrolling water. |
 | San Francisco | Splits the bridge into three meshes so each fits within the Plus renderer's vertex limit. |
