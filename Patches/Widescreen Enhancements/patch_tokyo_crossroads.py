@@ -497,7 +497,12 @@ def extend_right(x):
              (57.48,69.25), (61.10,78.75), (64.67,84.))
     for (a,b),(c,d) in zip(knots,knots[1:]):
         if x <= c:
-            return b+(x-a)*(d-b)/(c-a)
+            deck = b+(x-a)*(d-b)/(c-a)
+            # Ramp up over the first eight units of the straight, then
+            # hold the extra speed. Retrace the same mapping on return.
+            distance = deck - 41.
+            extra = distance**2 / 16. if distance < 8. else distance - 4.
+            return deck + 0.30 * extra
     raise SystemExit('Unexpected highway turnaround')
 
 
@@ -546,7 +551,9 @@ def highway(raw, suffix, restore):
         if not matrix:
             return m[0]
         fixed = bend(matrix,rst)
-        require((m[2],m[4]) in ((matrix,rst),fixed),'Unexpected highway transform')
+        current = m[2],m[4]
+        require(current in ((matrix,rst),fixed),
+                'Unexpected highway transform')
         a,b = (matrix,rst) if restore else fixed
         return m[1]+a+m[3]+b+m[5]
     result,count = ROOT.subn(change,raw)
