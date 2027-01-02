@@ -151,6 +151,10 @@ namespace windowMode {
         windowActive=false;
     }
 
+    inline DWORD popupStyle(DWORD style){
+        return (style&~(WS_CAPTION|WS_MAXIMIZE|WS_THICKFRAME|WS_MAXIMIZEBOX))|WS_POPUP;
+    }
+
     inline bool attach(){
         releaseCursor();
         restorePointer();
@@ -162,7 +166,7 @@ namespace windowMode {
         DWORD style=savedStyle&~(WS_MAXIMIZE|WS_THICKFRAME|WS_MAXIMIZEBOX);
         LONG x,y,width,height;
         if(borderless){
-            style=(style&~WS_CAPTION)|WS_POPUP;
+            style=popupStyle(savedStyle);
             if(!monitorBounds(hwnd,borderlessRect))return false;
             x=borderlessRect.left;
             y=borderlessRect.top;
@@ -204,6 +208,14 @@ namespace windowMode {
     }
 
     inline LRESULT message(UINT message,WPARAM param,LPARAM data){
+        // Filter the proposed frame before Windows recalculates the client
+        // area. Switching out of Borderless releases lockBounds first.
+        if(message==WM_STYLECHANGING&&param==static_cast<WPARAM>(GWL_STYLE)&&
+           data&&borderless&&lockBounds&&holdingPosition){
+            auto* change=reinterpret_cast<STYLESTRUCT*>(data);
+            change->styleNew=popupStyle(change->styleNew);
+            return 0;
+        }
         if(minimizeFullscreen&&(message==WM_ACTIVATEAPP||message==minimizeAfterFocusLoss)){
             HWND hwnd=gameWindow();
             if(hwnd&&IsWindowVisible(hwnd)&&!IsIconic(hwnd)){

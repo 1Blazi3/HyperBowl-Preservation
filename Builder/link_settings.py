@@ -152,10 +152,11 @@ def link(data,live_hud=False,loading_layout=False,window_mode=False,texture_clam
         handle=stub+144
         fallback=stub+192
         code=hx('8b442408')
-        for message in (0x84,0x112,0x08,0x02,0x1c,0x05,0x20,0x46,0x8048,0x8049,0x804a):
+        for message in (0x84,0x112,0x08,0x02,0x1c,0x05,0x20,0x46,0x8048,0x8049,0x804a,0x7c):
             code+=hx('3d')+u(message)
             code+=branch(stub+len(code),handle,hx('0f84'))
         code+=branch(stub+len(code),fallback)
+        if stub+len(code)>handle:raise ValueError('Window message table exceeds reserved space')
         code+=b'\x90'*(handle-stub-len(code))
         code+=hx('f7d8 2d10270000 ff74240c 50 ff742418')+call+hx('85c0')
         code+=branch(stub+len(code),fallback,hx('0f84'))
