@@ -21,6 +21,7 @@ Every build applies graphics fixes followed by widescreen enhancements. See the 
 
 | Lane | What changes |
 | --- | --- |
+| All lanes | Restores the Arcade Edition GUTTER and OUT OF TIME animations and adjusts them for taller and wider aspect ratios. |
 | Classic | Stabilises the large pillars, stone posts, alcove shadows and scrolling water. |
 | San Francisco | Splits the bridge into three meshes so each fits within the Plus renderer's vertex limit. |
 | San Francisco | Keeps both sky ship formations moving past the bridge so they no longer stop and appear as black dots. |
@@ -51,7 +52,7 @@ The clock affects gameplay as well as the countdown. Pause handling and the 50 m
 | Classic | Extends the rear brick walls and roof trim. |
 | Scoreboard | Extends the post-roll side bars to the screen edges up to 32:9 while keeping the panel and animation in place. |
 | Screen transitions | Triples the reach of the aperture blades and adjusts their texture coordinates to prevent flickering on the extended sections. |
-| Text animations | Extends vertical travel so BOWL, STRIKE and SPARE move fully off screen. |
+| Text animations | Extends BOWL, STRIKE and SPARE vertically. GUTTER enters from above and exits below the screen at 9:21. OUT OF TIME slides in from the left and exits to the right at 32:9. |
 | Trophy backdrop | Enlarges the disc behind the trophy to 1.5 times its original radius. |
 
 ### Lobby audio

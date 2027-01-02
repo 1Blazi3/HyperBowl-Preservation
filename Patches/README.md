@@ -4,6 +4,17 @@
 
 The [builder](../Builder/README.md#lobby-audio) applies the [lane previews](../README.md#lobby-audio) automatically after the graphics patches. No separate command is needed. To change the mix, edit `MIXES` in [lobby_sounds.py](../Builder/lobby_sounds.py) and rebuild so the sound bank, door assignments and executable stay in sync.
 
+## Result animations
+
+The builder restores the Arcade Edition GUTTER and OUT OF TIME animations on all lanes. Plus selects the animation using the same flag as the result sound. The text animation patch adjusts both entrances and exits for taller and wider aspect ratios while preserving the original playback duration.
+
+To change an existing build, close the game and run one command from the build tools folder. The second command restores the original Plus selection.
+
+```cmd
+py Patches\Fixes\patch_result_text.py "D:\Games\HyperBowl"
+py Patches\Fixes\patch_result_text.py "D:\Games\HyperBowl" original
+```
+
 ## Game clock
 
 Close the game. From the build tools folder, run the following command with your game folder and preferred mode. This edits only the clock in Hyperbowl.exe. You can switch modes without rebuilding.
@@ -55,7 +66,7 @@ The builder runs all fixes, then all enhancements, in the order below. Close the
 | patch_classic_walls.py | 2.25× reach |
 | patch_scoreboard.py | Extend post-roll scoreboard bars for displays up to 32:9 |
 | patch_ScreenTransition.py | 3× reach |
-| patch_text_animations.py | Extend vertical travel for BOWL, STRIKE and SPARE on all layouts |
+| patch_text_animations.py | Extend BOWL, STRIKE and SPARE vertically. Keep GUTTER (120 keys) off screen at the start and end on tall displays up to 9:21, and smooth the horizontal travel of OUT OF TIME (90 keys) on wide displays up to 32:9. |
 | patch_trophy_disc.py | 1.5x backdrop radius |
 
 To undo all graphics changes, reverse the enhancements and then the fixes.

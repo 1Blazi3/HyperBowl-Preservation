@@ -1,8 +1,9 @@
-r"""Extend the vertical travel of BOWL, STRIKE and SPARE.
+r"""Extend BOWL, STRIKE, SPARE and GUTTER vertically and OUT OF TIME horizontally.
   py patch_text_animations.py "C:\path\to\Data"           (standard, 90 keys)
   py patch_text_animations.py "C:\path\to\Data" 5         (tall, 95 keys)
   py patch_text_animations.py "C:\path\to\Data" original  (restore game data)
 
+GUTTER and OUT OF TIME use their existing 120 and 90 keys in both modes.
 The optional five opening keys let the S descend at its normal speed
 while the other letters wait off screen. The whole word lands five keys
 later. The bounce, pause, spin and exit retain their full durations.
@@ -223,6 +224,128 @@ for n, o in enumerate(WORD_TRACKS):
         adjust(o, WORD_MESHES[n], y, False)
         approaches[o] = [0.90 if y[0] > 0 else -0.90] * LEAD
     write_heights(o, y)
+
+
+# Group-relative track starts survive changes to earlier objects in common.dat.
+# Each row gives the track, first/last unchanged keys and the two clear keys.
+# GUTTER letters are stored in T,T,E,R,G,U order. OUT, OF and TIME each
+# move as a group. Leave their child letters and all rotations untouched.
+GUTTER = (
+    (20507, 15, 98, 5, 111),
+    (40728, 19, 102, 8, 113),
+    (61927, 23, 107, 11, 116),
+    (90186, 28, 111, 14, 118),
+    (115975, 7, 89, 1, 105),
+    (138477, 12, 93, 3, 108),
+)
+TIMEOUT = (
+    (5351, 23, 60, 1, 81),
+    (75751, 28, 65, 4, 85),
+    (125263, 33, 70, 7, 88),
+)
+GUTTER_HASH = "bbc6b181590923e66365ffbbba57bb599a18e2b432b5f96e94753ecae98c7075"
+TIMEOUT_HASH = "497bbec7d3ce669acdb89f12e138c100298c95cc43903369f271d025fa2d2bc9"
+
+# Original Y (letters) and XY (word groups) outside the unchanged ranges.
+RESULT_EDGES = zlib.decompress(base64.b85decode(
+    b'c-pnodrVVj7{_rgM$n2J$uty&s8M5em~b;o&<DB;ZU&25FL9b}UZOCKE-a{FK?=)YBXkSV8s;QHttcWoMxEl|0g9'
+    b's5a#_@RL7*_O7ZBPa7dyIaJny??BiX>HCwcP8Ie(sSez6ik8v8$|+dmASB=v!?#0p0WjZkDWfH0*F(kIlw;eIV@&'
+    b'(vd<{2?|rv|~!26~9o~QIkD@!jI1}(cpaHGe7f{zR100?T31EHyk?g8+Zgh0{<P2a45AFYzN9=UivLu8-5S{jjgz'
+    b'4iv@iYcJ!G$gfU_l#s#@mrk9L;djbUM%iOLGC#(r|z^o_>sQiqOqcK49n{^QTWexl=SBoXaI;=nY0Mq2{xU<ZPqE'
+    b'b70i3ibM<HXI`!~eRZ{etvWp2f#ADj~oH;yZniC$oY^Wdw1F0kRAAP@AcR%O2M;<w65iFM5cHvNlY#nXt&zjh-SK'
+    b'CWP2=xAHmoD{Y`yVS*2?H$#x`T__0FLAIm{Ru|vIft7c$y|D#9dc%xrYcG082C!P~#5rNE*LDt>ApPe(Rk=lFE*^'
+    b's3&K|h3y%UthO)y>mEBt=r20SUOfG1O{G3&e@4}{*w-XtSN#G3JNRu8V7*oUP@`d``2UV07P{(4S+^$Y1<`4idGS'
+    b'x5%_kxxd5a!H%;9qIJTAiWnQlPMALq$X|yDN?*kn(9Kyg6KKSR$ub?4p+s9&r+L6|Jhebz5IJJSDr{-*&0ULTDr<'
+    b'd%uk3X9bJ=`j~LVPHhDslMs5Z*`C*KXEO_J~gLG42L}B85viNBvxo?%6G}%8TtK@0q_CO^mF3%+w%utj1X&1>Asx'
+    b'q=IqlSIg>tBoP5u{@opTjyvzEe)#?<gg82aCwl?x)DXv}2@fIEP&J`8VWhi-HW%enzgm`Z4KKB_oeMSWbFP3MP{`'
+    b'%pzyhipY+#0qPVVZD745Ka(28QTCp<m-L1ZQs}l&$0at_v7w!H>{`q^7DTg-$KPiiJ07!+!M9mQkr(UuZ4c`hE@K'
+    b'_PcCe1_>sZHQyyJVkV+`-u#yf809Xol)dj8+X>v;Q&*O%Snq)~gkG{zp!@jd4AJr0er$EyF>qh~kkxQXvEkMD6k-'
+    b'{VHUM>XGLAm8ImzQ@aakI8(G=23gxHfoOxdB;1vW8A1c{@v$KK$P*P'
+))
+
+
+def extend_results():
+    cursor = 0
+    # Allow for the 70 degree field at depth 0.55, the group offset,
+    # letter depth and mesh edges. Use 1.66 vertically at 9:21 (4:3
+    # reference width) and 2.06 horizontally at 32:9.
+    for name, rows, length, target, digest in (
+            (b"gutter", GUTTER, 120, -1.66, GUTTER_HASH),
+            (b"out_of_time", TIMEOUT, 90, 2.06, TIMEOUT_HASH)):
+        tag = struct.pack("<I", len(name)) + name + b"\0"
+        if d.count(tag) != 1:
+            sys.exit(f"Expected one {name.decode()} group. Nothing changed.")
+        base = d.index(tag) + 4
+        coord = 40 if rows is GUTTER else 36
+        original = hashlib.sha256()
+        for offset, first, last, start, finish in rows:
+            o = base + offset
+            end = o + length * 52
+            if (struct.unpack_from("<I", d, o-4)[0] != length or
+                    struct.unpack_from("<I", d, end)[0] != length or
+                    struct.unpack_from("<I", d, end+29)[0] != length-1):
+                sys.exit("Unexpected result playback range. Nothing changed.")
+            stock = d[o:end]
+            for i in (*range(first), *range(last+1, length)):
+                at = i*52 + coord
+                stock[at:i*52+44] = RESULT_EDGES[cursor:cursor+44-coord]
+                cursor += 44-coord
+            original.update(stock)
+            extended = stock.copy()
+            for join, clear, direction in ((first, start, -1), (last, finish, 1)):
+                if rows is TIMEOUT and direction < 0:
+                    # Fade only the extra distance, keeping the original
+                    # deceleration as the word approaches the centre.
+                    # OF and TIME have parked keys before their first slide.
+                    slide = next(i for i in range(first)
+                                 if struct.unpack_from("<f", stock, i*52+40)[0] == 0.0)
+                    def slide_x(i):
+                        key = max(slide, i)
+                        x = struct.unpack_from("<f", stock, key*52+36)[0]
+                        if i < slide:
+                            dx = struct.unpack_from("<f", stock, (slide+1)*52+36)[0] - x
+                            x += (i-slide)*dx
+                        return x
+
+                    distance = target + slide_x(start)
+                    for i in range(first):
+                        key = max(i, start)
+                        u = (first-key)/(first-start)
+                        x = slide_x(key) - distance*u**4
+                        struct.pack_into("<2f", extended, i*52+36, x, 0.0)
+                    continue
+                # Match the adjacent step at the join, then accelerate out
+                # into the margins. Hold beyond the edge on any spare keys.
+                at = join*52 + coord
+                anchor = struct.unpack_from("<f", stock, at)[0]
+                step = anchor - struct.unpack_from("<f", stock, at-direction*52)[0]
+                span = abs(clear-join)
+                extra = direction*target - anchor - span*step
+                if rows is TIMEOUT:
+                    # Continue the existing exit speed and acceleration.
+                    # Supply the remaining distance gradually towards the right.
+                    previous = struct.unpack_from("<f", stock, at-52)[0]
+                    accel = step - (previous - struct.unpack_from("<f", stock, at-104)[0])
+                    extra -= accel*span*(span+1)/2
+                    for i in range(join+1, length):
+                        t = min(i-join, span)
+                        value = anchor + step*t + accel*t*(t+1)/2 + extra*(t/span)**3
+                        struct.pack_into("<f", extended, i*52+36, value)
+                    continue
+                for i in range(join+direction, -1 if direction < 0 else length, direction):
+                    t = min(abs(i-join), span)
+                    weight = t*(t-1)/(span*(span-1)) * (2-t/span)
+                    value = anchor + step*t + extra*weight
+                    struct.pack_into("<f", extended, i*52+coord, value)
+            if d[o:end] not in (stock, extended):
+                sys.exit("Unrecognised result travel. Nothing changed.")
+            d[o:end] = stock if mode == "original" else extended
+        if original.hexdigest() != digest:
+            sys.exit(f"Unexpected {name.decode()} animation. Nothing changed.")
+    if cursor != len(RESULT_EDGES):
+        sys.exit("Incomplete result animation data. Nothing changed.")
+
+extend_results()
 
 # Work backwards so resizing a track cannot move any pending offsets.
 count = 90 + LEAD if mode == "5" else 90
