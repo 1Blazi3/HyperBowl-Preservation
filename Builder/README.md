@@ -19,6 +19,7 @@ Start with [Build.cmd](../Build.cmd) or follow the [build instructions](../READM
 | `geometry.py` | Uses the matching layout map to read Arcade meshes, materials and animation records and write them in Plus format. |
 | `lane_scenes.py` | Updates scene references and sound IDs for High Seas, Yosemite and San Francisco. Converts the Yosemite and San Francisco flythrough cameras for Plus. |
 | `sounds.py` | Decodes Arcade audio, adds 70 missing sound IDs to the Plus `common.dat` and updates `v5-commonscenes.enc` to match. |
+| `lobby_sounds.py` | Builds the lobby previews from the merged sound bank after the graphics patches run. |
 | `banner.py` | Mirrors the right end of the player name banner in `common.dat` to finish the left edge exposed on wider screens. |
 
 ## Lane layouts
@@ -34,7 +35,13 @@ The number in each compressed map matches the **Arcade input**. Use the **Plus o
 
 Classic and Pins of Rome keep their Plus slots, 3 and 4. Tokyo keeps its Arcade slot, but its geometry still needs conversion. The builder copies Tokyo's scene, animations and textures directly from Arcade before applying the graphics patches.
 
-After converting San Francisco, the builder runs [patch_sf_geometry.py](../Patches/Fixes/patch_sf_geometry.py) on `level5.dat` to fix street and building shadows, crossroads textures and hillside visibility. It runs after the truck lighting fix and before widescreen enhancements.
+After converting San Francisco, the builder runs [patch_sf_bridge_mesh.py] & [patch_sf_truck_lighting.py] (../Patches/Fixes/) on `level5.dat` to split the bridge into three meshes (fixes vertex bug introduced on transfer due to plus edition having a lower maximum transformed vertices per mesh. 1,575 compared to 1,824 ) & to fix the trucks appearing too dark.
+
+## Lobby audio
+
+Both build interfaces run `lobby_sounds.py` through `build.py`. Each entry in `MIXES` specifies a door, a free sound ID, the target RMS level and a list of layers. Each layer specifies a source sound ID, its RMS level and its start time in seconds.
+
+The mixer inserts five PCM records into the sound section of `common.dat`, adds matching declarations to `v5-commonscenes.enc` and updates the five door references. Yosemite already selects sound 164, so its door and recording stay untouched. The builder writes the final archive size into `Hyperbowl.exe` for the loading screen.
 
 ## Runtime files
 

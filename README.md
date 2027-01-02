@@ -53,6 +53,19 @@ The clock affects gameplay as well as the countdown. Pause handling and the 50 m
 | Text animations | Extends vertical travel so BOWL, STRIKE and SPARE move fully off screen. |
 | Trophy backdrop | Enlarges the disc behind the trophy to 1.5 times its original radius. |
 
+### Lobby audio
+
+Each door plays its lane’s Arcade selection ambience as you roll towards it. The builder mixes five previews automatically and leaves Yosemite’s original sound in place. The recordings used during gameplay stay unchanged.
+
+| Lane | What you hear |
+| --- | --- |
+| High Seas | Creaking ship timbers and seagulls. |
+| Yosemite | The original forest ambience on its own. |
+| Classic | Space ambience with a rolling ball and pin impacts. |
+| Pins of Rome | The original ambience with a gentle treble boost to bring out the trickling water. |
+| San Francisco | City ambience and a cable car. |
+| Tokyo | A bus pulling away, a horn, passing cars and the monorail. |
+
 ### General graphics settings and fixes
 
 Open **Display Settings** from the pause menu. The widescreen patches target displays up to 32:9. Several patches let you extend the scenery further using the options in the [graphics patch guide](Patches/README.md).
@@ -165,6 +178,7 @@ Both interfaces run the same build code. After changing the source kit, rebuild 
 | Builder/geometry.py | Reads meshes and compressed records and translates Arcade geometry to Plus format. |
 | Builder/lane_scenes.py | Adapts scene references, sound IDs and camera paths. |
 | Builder/banner.py | Prepares the mirrored end of the player banner. |
+| Builder/lobby_sounds.py | Mixes five door previews from the merged sound bank and assigns them to the lobby. |
 | Builder/sounds.py | Decodes Arcade audio and adds the missing sound records and scene declarations. |
 | Builder/layouts/arcade_level3.zlib | High Seas conversion map. |
 | Builder/layouts/arcade_level4.zlib | San Francisco conversion map. |

@@ -127,7 +127,8 @@ def build(plus, arcade, wrapper, output, swap=None, *, clock='classic'):
             finally:
                 sys.argv = previous
         check_inventory(data,record)
-        # The aperture and trophy meshes grow common.dat after the initial check.
+        print('Mixing lobby sound previews', flush=True)
+        runpy.run_path(str(ROOT/'Builder'/'lobby_sounds.py'))['apply'](data)
         print(f'Applying game clock ({clock})', flush=True)
         timing = runpy.run_path(str(ROOT/'Patches'/'Fixes'/'patch_game_clock.py'))
         image = timing['patch_clock'](exe, clock)

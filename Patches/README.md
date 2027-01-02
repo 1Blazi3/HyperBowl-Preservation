@@ -1,5 +1,9 @@
 # Game patches
 
+## Lobby audio
+
+The [builder](../Builder/README.md#lobby-audio) applies the [lane previews](../README.md#lobby-audio) automatically after the graphics patches. No separate command is needed. To change the mix, edit `MIXES` in [lobby_sounds.py](../Builder/lobby_sounds.py) and rebuild so the sound bank, door assignments and executable stay in sync.
+
 ## Game clock
 
 Close the game. From the build tools folder, run the following command with your game folder and preferred mode. This edits only the clock in Hyperbowl.exe. You can switch modes without rebuilding.
